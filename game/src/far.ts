@@ -1,23 +1,54 @@
 /** The whole island as seen from far away: rolling ground coloured by land use, and simple boxes for the bigger buildings. */
 import {
   BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, ShaderMaterial,
-  Sphere, SRGBColorSpace, type Texture, Vector3, type WebGLProgramParametersWithUniforms,
+  ShapeUtils, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { MASK_GLSL } from './city';
 import { ORIGIN_E, ORIGIN_N } from './geo';
 import { COVER, HOUSES } from './look';
 import { mood } from './materials';
 import type { MapFile } from './network';
+import { Structures } from './structures';
 import { undelta } from './tilefile';
 
 /** The island is cut into squares, so that what lies behind the camera is not drawn. */
 const SQUARE_M = 2500;
 
+/** Walls seen from far away: rows of windows that melt into one colour with distance, and light up at night. */
+const WALL_GLSL = /* glsl */ `
+${MASK_GLSL}
+uniform vec3 uHaze; uniform float uFog; uniform float uNight; uniform float uHour;
+varying vec3 vColour; varying vec2 vPlace; varying float vFar; varying vec3 vWall;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+void main() {
+  if (detailed(vPlace)) discard;
+  vec3 c = vColour;
+  if (vWall.z > 0.5) {
+    vec2 cell = vec2(vWall.x / 3.4, vWall.y / 3.5);
+    vec2 f = abs(fract(cell) - 0.5);
+    float clear = 1.0 - smoothstep(900.0, 2600.0, vFar);
+    float pane = (1.0 - smoothstep(0.26, 0.36, f.x)) * (1.0 - smoothstep(0.2, 0.32, f.y));
+    c *= mix(1.0, 1.16 - pane * 0.42, clear);
+    if (uNight > 0.0) {
+      float share = uHour > 17.0 ? 1.0 - smoothstep(21.0, 24.0, uHour) * 0.8 : uHour < 5.5 ? 0.1 : 0.4;
+      float lit = step(1.0 - share * 0.42, dice(floor(cell) + floor(vWall.z * 900.0)));
+      c += uNight * mix(vec3(1.0, 0.76, 0.45), vec3(0.85, 0.92, 1.0), step(0.6, dice(floor(cell * 0.3)))) * mix(share * 0.055, pane * lit * 0.62, clear);
+    }
+  }
+  gl_FragColor = vec4(mix(c, uHaze, smoothstep(uFog * 0.2, uFog, vFar) * 0.85), 1.0);
+  #include <colorspace_fragment>
+}`;
+
 export class Far extends Group {
   readonly houses: Group | null = null;
+  readonly things: Structures;
+  /** More than 1: leave out far towers sooner, for slow computers. */
+  thrift = 1;
   private readonly z: Float32Array;
+  private kinds: { e: number; n: number; cell: number; rows: number; cols: number; list: ArrayLike<number> } | null = null;
   private readonly grid;
-  private readonly squares: { mesh: Mesh; ball: Sphere; high: ArrayLike<number> | null }[] = [];
+  /** `ends`: where the triangles of each building end, for buildings that are not simple boxes. */
+  private readonly squares: { mesh: Mesh; ball: Sphere; high: ArrayLike<number> | null; ends?: number[] }[] = [];
 
   constructor(file: MapFile, detail: Texture) {
     super();
@@ -33,21 +64,25 @@ export class Far extends Group {
     }
     const h = this.boxes(file, detail);
     if (h) this.add((this.houses = h));
+    const t = this.towers(file, detail);
+    if (t) h ? h.add(t) : this.add((this.houses = t));
+    this.add((this.things = new Structures(file)));
   }
 
   /** Draw only the squares in view, and in each one only buildings of at least the height that `metres` gives for its distance. They are stored from tall to low. */
   update(eye: Vector3, visible: (s: Sphere) => boolean, metres: (away: number) => number): void {
-    for (const { mesh, ball, high } of this.squares) {
+    for (const { mesh, ball, high, ends } of this.squares) {
       mesh.visible = visible(ball);
       if (!high || !mesh.visible) continue;
-      const least = metres(Math.max(0, Math.hypot(ball.center.x - eye.x, ball.center.z - eye.z) - ball.radius)) * 10;
+      const least = metres(Math.max(0, Math.hypot(ball.center.x - eye.x, ball.center.z - eye.z) - ball.radius)) * (ends ? this.thrift : 1) * 10;
       let [a, b] = [0, high.length];
       while (a < b) {
         const m = (a + b) >> 1;
         if (high[m]! >= least) a = m + 1;
         else b = m;
       }
-      (mesh.geometry as InstancedBufferGeometry).instanceCount = a;
+      if (ends) mesh.geometry.setDrawRange(0, a ? ends[a - 1]! : 0);
+      else (mesh.geometry as InstancedBufferGeometry).instanceCount = a;
       mesh.visible = a > 0;
     }
   }
@@ -62,6 +97,14 @@ export class Far extends Group {
     const [a, b] = [v - i, u - j];
     const at = (r: number, c: number) => this.z[r * g.cols + c]!;
     return Math.max(0, at(i, j) * (1 - a) * (1 - b) + at(i + 1, j) * a * (1 - b) + at(i, j + 1) * (1 - a) * b + at(i + 1, j + 1) * a * b);
+  }
+
+  /** What covers the ground here: a number of COVER in look.ts. 0 is water. */
+  cover(x: number, z: number): number {
+    const c = this.kinds;
+    if (!c) return 0;
+    const [i, j] = [Math.floor((ORIGIN_N - z - c.n) / c.cell), Math.floor((x + ORIGIN_E - c.e) / c.cell)];
+    return i < 0 || j < 0 || i >= c.rows || j >= c.cols ? 0 : c.list[i * c.cols + j]!;
   }
 
   private land(file: MapFile, detail: Texture): Group {
@@ -96,6 +139,7 @@ export class Far extends Group {
 
     const c = file.header.cover!;
     const kind = file.part('cover');
+    this.kinds = { ...c, list: kind };
     const rgba = new Uint8Array(c.rows * c.cols * 4);
     const sea = COVER[0]![1];
     for (let i = 0; i < kind.length; i++) {
@@ -179,29 +223,7 @@ void main() {
   vFar = -v.z;
   gl_Position = projectionMatrix * v;
 }`,
-      fragmentShader: /* glsl */ `
-${MASK_GLSL}
-uniform vec3 uHaze; uniform float uFog; uniform float uNight; uniform float uHour;
-varying vec3 vColour; varying vec2 vPlace; varying float vFar; varying vec3 vWall;
-float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
-void main() {
-  if (detailed(vPlace)) discard;
-  vec3 c = vColour;
-  if (vWall.z > 0.5) {
-    vec2 cell = vec2(vWall.x / 3.4, vWall.y / 3.5);
-    vec2 f = abs(fract(cell) - 0.5);
-    float clear = 1.0 - smoothstep(900.0, 2600.0, vFar);
-    float pane = (1.0 - smoothstep(0.26, 0.36, f.x)) * (1.0 - smoothstep(0.2, 0.32, f.y));
-    c *= mix(1.0, 1.16 - pane * 0.42, clear);
-    if (uNight > 0.0) {
-      float share = uHour > 17.0 ? 1.0 - smoothstep(21.0, 24.0, uHour) * 0.8 : uHour < 5.5 ? 0.1 : 0.4;
-      float lit = step(1.0 - share * 0.42, dice(floor(cell) + floor(vWall.z * 900.0)));
-      c += uNight * mix(vec3(1.0, 0.76, 0.45), vec3(0.85, 0.92, 1.0), step(0.6, dice(floor(cell * 0.3)))) * mix(share * 0.055, pane * lit * 0.62, clear);
-    }
-  }
-  gl_FragColor = vec4(mix(c, uHaze, smoothstep(uFog * 0.2, uFog, vFar) * 0.85), 1.0);
-  #include <colorspace_fragment>
-}`,
+      fragmentShader: WALL_GLSL,
     });
     const all = new Group();
     for (const [key, list] of squares) {
@@ -225,6 +247,99 @@ void main() {
       mesh.renderOrder = 2;
       const [i, j] = key.split('_').map(Number) as [number, number];
       this.squares.push({ mesh, ball: new Sphere(new Vector3((i + 0.5) * SQUARE_M, 0, (j + 0.5) * SQUARE_M), SQUARE_M * Math.SQRT1_2 + 300), high: tall });
+      all.add(mesh);
+    }
+    return all;
+  }
+  /** High buildings with their real outline and height, so that the skyline has the right shapes. */
+  private towers(file: MapFile, detail: Texture): Group | null {
+    const [at, high, look, size, ring] = [file.part('towerAt'), file.part('towerHigh'), file.part('towerLook'), file.part('towerSize'), file.part('tower')];
+    const n = size.length;
+    if (!n) return null;
+    const squares = new Map<string, number[]>();
+    const first = new Uint32Array(n + 1);
+    for (let i = 0; i < n; i++) {
+      first[i + 1] = first[i]! + size[i]!;
+      const key = `${Math.floor(at[i * 2]! / SQUARE_M)}_${Math.floor(at[i * 2 + 1]! / SQUARE_M)}`;
+      if (!squares.has(key)) squares.set(key, []);
+      squares.get(key)!.push(i);
+    }
+    const m = new ShaderMaterial({
+      uniforms: { uDetail: { value: detail }, uSun: mood.uSunAt, uSunC: mood.uSunC, uSkyC: mood.uSkyC, uHaze: mood.uAir, uFog: mood.uFogM, uNight: mood.uNight, uHour: mood.uHour },
+      vertexShader: /* glsl */ `
+attribute vec2 place; attribute vec4 tint; attribute vec3 wall;
+uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSkyC;
+varying vec3 vColour; varying vec2 vPlace; varying float vFar; varying vec3 vWall;
+void main() {
+  vPlace = place;
+  vec3 light = uSkyC * (0.86 + 0.14 * normal.y) + uSunC * max(dot(normal, uSun), 0.0);
+  vColour = mix(tint.rgb, vec3(0.13, 0.17, 0.19), normal.y > 0.5 ? 0.12 : tint.a * 0.8) * light;
+  vWall = wall * vec3(0.1, 0.1, 0.001);
+  vec4 v = viewMatrix * vec4(position, 1.0);
+  vFar = -v.z;
+  gl_Position = projectionMatrix * v;
+}`,
+      fragmentShader: WALL_GLSL,
+    });
+    const all = new Group();
+    const c = new Color();
+    for (const [key, list] of squares) {
+      const corners = list.reduce((s, i) => s + size[i]!, 0);
+      const count = corners * 5; // four for each wall and one for the roof
+      const [pos, nor, tint, wall, place] = [new Float32Array(count * 3), new Int8Array(count * 3), new Uint8Array(count * 4), new Int16Array(count * 3), new Float32Array(count * 2)];
+      const index: number[] = [];
+      const ends: number[] = [];
+      let v = 0;
+      for (const i of list) {
+        const [x, z, base, low, top] = [at[i * 2]!, at[i * 2 + 1]!, high[i * 3]! / 10, high[i * 3 + 1]! / 10, high[i * 3 + 2]! / 10];
+        const kind = HOUSES[look[i * 2]!]!;
+        const own = look[i * 2 + 1]!;
+        c.setHex(own ? ((own >> 11) << 19) | (((own >> 5) & 63) << 10) | ((own & 31) << 3) : kind.walls[i % kind.walls.length]!).multiplyScalar(0.92);
+        const paint = [c.r * 255, c.g * 255, c.b * 255, Math.min(255, kind.window[2] * kind.window[3] * 255)];
+        const luck = 1000 + ((i * 377) % 990);
+        const [from, k] = [first[i]!, size[i]!];
+        const [y0, y1] = [base + (low || -1), base + top];
+        const add = (px: number, py: number, pz: number, nx: number, ny: number, nz: number, a: number, b: number, d: number): number => {
+          pos.set([px, py, pz], v * 3);
+          nor.set([nx * 127, ny * 127, nz * 127], v * 3);
+          tint.set(paint, v * 4);
+          wall.set([a, b, d], v * 3);
+          place.set([x, z], v * 2);
+          return v++;
+        };
+        let run = 0;
+        for (let q = 0; q < k; q++) {
+          const [a, b] = [(from + q) * 2, (from + ((q + 1) % k)) * 2];
+          const [x0, z0, x1, z1] = [x + ring[a]! / 10, z + ring[a + 1]! / 10, x + ring[b]! / 10, z + ring[b + 1]! / 10];
+          const l = Math.hypot(x1 - x0, z1 - z0) || 1;
+          // the outline runs anticlockwise on a map, so the outside is on its right
+          const [nx, nz] = [-(z1 - z0) / l, (x1 - x0) / l];
+          const [r0, r1] = [run * 10, (run + l) * 10];
+          const w = add(x0, y0, z0, nx, 0, nz, r0, (y0 - base) * 10, luck);
+          add(x1, y0, z1, nx, 0, nz, r1, (y0 - base) * 10, luck);
+          add(x1, y1, z1, nx, 0, nz, r1, (y1 - base) * 10, luck);
+          add(x0, y1, z0, nx, 0, nz, r0, (y1 - base) * 10, luck);
+          index.push(w, w + 1, w + 2, w, w + 2, w + 3);
+          run = (run + l) % 3000;
+        }
+        const flat = Array.from({ length: k }, (_, q) => new Vector2(ring[(from + q) * 2]! / 10, -ring[(from + q) * 2 + 1]! / 10));
+        const w = v;
+        for (const p of flat) add(x + p.x, y1, z - p.y, 0, 1, 0, 0, 0, 0);
+        for (const t of ShapeUtils.triangulateShape(flat, [])) index.push(w + t[0]!, w + t[1]!, w + t[2]!);
+        ends.push(index.length);
+      }
+      const g = new BufferGeometry();
+      g.setAttribute('position', new BufferAttribute(pos, 3));
+      g.setAttribute('normal', new BufferAttribute(nor, 3, true));
+      g.setAttribute('tint', new BufferAttribute(tint, 4, true));
+      g.setAttribute('wall', new BufferAttribute(wall, 3));
+      g.setAttribute('place', new BufferAttribute(place, 2));
+      g.setIndex(new BufferAttribute(new Uint32Array(index), 1));
+      const mesh = new Mesh(g, m);
+      mesh.frustumCulled = false; // done in update()
+      mesh.renderOrder = 2;
+      const [i, j] = key.split('_').map(Number) as [number, number];
+      this.squares.push({ mesh, ball: new Sphere(new Vector3((i + 0.5) * SQUARE_M, 0, (j + 0.5) * SQUARE_M), SQUARE_M * Math.SQRT1_2 + 300), high: list.map((i) => high[i * 3 + 2]!), ends });
       all.add(mesh);
     }
     return all;

@@ -57,7 +57,7 @@ const bin = new Tile('0_0', await unzip(fromBase64(playUrl.slice(playUrl.indexOf
 const game = new Game(bin, $('view') as HTMLCanvasElement, level(), store);
 const phone = new Phone(game);
 const work = new Work(game);
-Object.assign(globalThis, { simsg: { game, phone, work, options, jobs: JOBS, mood, weather } });
+Object.assign(globalThis, { simsg: { game, phone, work, options, jobs: JOBS, mood, weather, setLanguage } });
 await game.bodies.start().catch(() => fail('The people were not found. Keep the folders "people", "map_tiles" and "city_data" next to this page, and unzip everything first.'));
 
 // ---- settings ----

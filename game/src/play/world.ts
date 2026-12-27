@@ -187,6 +187,12 @@ void main() {
     return p;
   }
 
+  /** Every lamp post of the loaded city: its foot, and the direction of its arm. */
+  *posts(): Generator<[number, number, number, number]> {
+    for (const t of this.city.tiles.values()) for (const b of t.batches) if (b.kind === 0)
+      for (let i = 0; i < b.data.length; i += 6) yield [t.x + b.data[i], b.data[i + 1], t.z + b.data[i + 2], b.data[i + 3]];
+  }
+
   /** Street lamps near the player give light: a glow at the lamp and a pool of light under it. */
   private light(eye: Vector3): void {
     const on = this.night > 0.05 && !this.deep;
@@ -196,13 +202,11 @@ void main() {
     if (Math.hypot(eye.x - this.lampAt.x, eye.z - this.lampAt.z) < 25 && this.lampAt.version === this.city.version) return;
     Object.assign(this.lampAt, { x: eye.x, z: eye.z, version: this.city.version });
     const near: [number, number, number, number][] = [];
-    for (const t of this.city.tiles.values()) for (const b of t.batches) if (b.kind === 0)
-      for (let i = 0; i < b.data.length; i += 6) {
-        const a = b.data[i + 3];
-        const [x, z] = [t.x + b.data[i] + Math.cos(a) * 1.9, t.z + b.data[i + 2] + Math.sin(a) * 1.9];
-        const d = Math.hypot(x - eye.x, z - eye.z);
-        if (d < 700) near.push([x, b.data[i + 1], z, d]);
-      }
+    for (const [px, y, pz, a] of this.posts()) {
+      const [x, z] = [px + Math.cos(a) * 1.9, pz + Math.sin(a) * 1.9];
+      const d = Math.hypot(x - eye.x, z - eye.z);
+      if (d < 700) near.push([x, y, z, d]);
+    }
     near.sort((a, b) => a[3] - b[3]);
     const p = this.lamps.geometry.getAttribute('position') as BufferAttribute;
     const m = new Matrix4();
@@ -305,6 +309,7 @@ void main() {
         const pixel = (2 * Math.tan((cam.fov * Math.PI) / 360)) / this.canvas.clientHeight;
         this.network.update(eye, eye, Math.max(30, eye.y), this.level.paths, pixel, eye.y, seen);
         this.pools.update(eye, [...this.city.tiles.values()], this.city.version);
+        this.far.thrift = this.level.name === 'Low' ? 2.2 : 1;
         this.far.update(eye, seen, (away) => Math.max(this.level.name === 'Low' ? 12 : 0, away / (this.level.name === 'Low' ? 300 : 800)));
       } else this.scene.background = new Color(0x14181a);
       this.light(eye);

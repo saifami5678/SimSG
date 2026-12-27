@@ -475,6 +475,7 @@ function houses(t: Tile, out: Built, full: boolean): void {
   const m = out.houses;
   const p = t.get('house');
   const [size, of, base, low, high, style, roof] = [t.get('houseRing'), t.get('houseRingOf'), t.get('houseBase'), t.get('houseLow'), t.get('houseHigh'), t.get('houseStyle'), t.get('houseRoof')];
+  const [crown, coat, facts] = [t.get('houseCrown'), t.get('housePaint'), t.get('houseInfo')];
   const first: number[] = [];
   for (let i = 0, s = 0; i < size.length; s += size[i++]!) first.push(s);
   const seed = Math.round(t.x * 7 + t.z * 13);
@@ -483,12 +484,15 @@ function houses(t: Tile, out: Built, full: boolean): void {
     const s = style[b]!;
     const look = HOUSES[s]!;
     const luck = dice(seed + b * 31);
-    const wall = look.walls[Math.floor(luck * look.walls.length)]!;
+    const wall = mapped(coat[b * 2]) ?? look.walls[Math.floor(luck * look.walls.length)]!;
     const ground = base[b]! * UNIT;
     const tall = high[b]! / 10;
     const open = full && look.open > 0 && !low[b] && tall > 8;
     const bottom = low[b] ? ground + low[b]! / 10 : open ? ground + look.open : ground - 2.5;
     const top = ground + tall;
+    const floors = facts[b * 3 + 2] || 0;
+    // as many rows of windows as the building has storeys
+    const fit = s > 1 && floors > 1 && tall > 6 ? Math.min(1.5, Math.max(0.7, (look.window[0] * floors) / (tall - 1))) : 1;
     const rings = ids.map((i) => ring(p, first[i]!, size[i]!, 2));
     if (open) voidDeck(m, rings, ground, look.open, wall);
     ids.forEach((id, k) => {
@@ -504,11 +508,12 @@ function houses(t: Tile, out: Built, full: boolean): void {
         if (len < 0.05) continue;
         const [nx, nz] = [(-dz / len) * g, (dx / len) * g];
         const tag = s + luck * 0.98;
+        const [v0, v1] = [(bottom - ground) * fit, tall * fit];
         const flip = dx * nz - dz * nx > 0;
-        const a = m.vertex(x0, bottom, z0, nx, 0, nz, wall, run, bottom - ground, tag, tall);
-        m.vertex(x1, bottom, z1, nx, 0, nz, wall, run + len, bottom - ground, tag, tall);
-        m.vertex(x1, top, z1, nx, 0, nz, wall, run + len, tall, tag, tall);
-        m.vertex(x0, top, z0, nx, 0, nz, wall, run, tall, tag, tall);
+        const a = m.vertex(x0, bottom, z0, nx, 0, nz, wall, run, v0, tag, v1);
+        m.vertex(x1, bottom, z1, nx, 0, nz, wall, run + len, v0, tag, v1);
+        m.vertex(x1, top, z1, nx, 0, nz, wall, run + len, v1, tag, v1);
+        m.vertex(x0, top, z0, nx, 0, nz, wall, run, v1, tag, v1);
         if (flip) {
           m.triangle(a, a + 1, a + 2);
           m.triangle(a, a + 2, a + 3);
@@ -519,9 +524,17 @@ function houses(t: Tile, out: Built, full: boolean): void {
         run += len;
       }
     });
-    const tile = look.roof;
-    if (roof[b] && ids.length === 1 && pitched(m, rings[0]!, top, roof[b] === 1, shade(tile, 0.85 + luck * 0.3), wall)) return;
-    const flat = roof[b] ? shade(tile, 0.85 + luck * 0.3) : shade(tile, 0.9 + luck * 0.2);
+    const own = mapped(coat[b * 2 + 1]);
+    // painted map colours are strong: clay tiles are duller
+    const tile = own === null ? look.roof : s === 3 || s === 4 ? blend(own, look.roof, 0.45) : own;
+    const tint = shade(tile, own !== null && s !== 3 && s !== 4 ? 0.94 + luck * 0.1 : 0.78 + luck * 0.34);
+    const rise = (crown[b * 2] || 0) / 4;
+    const turn = crown[b * 2 + 1] ? ((crown[b * 2 + 1] - 1) * 1.5 * Math.PI) / 180 : null;
+    if (roof[b] && ids.length === 1 && crowned(m, rings[0]!, top, roof[b], rise, turn, tint, wall, s === 3 || s === 4 || s === 9 || s === 8 ? 1 : 2)) {
+      if (low[b]) surface(rings, (x, _, z) => m.vertex(x, bottom, z, 0, -1, 0, shade(wall, 0.7), 0, 0, -1, 0), m, true);
+      return;
+    }
+    const flat = roof[b] || own ? tint : shade(tile, 0.9 + luck * 0.2);
     for (const r of rings) for (let i = 1; i < r.length; i += 3) r[i] = top;
     surface(rings, (x, y, z) => m.vertex(x, y, z, 0, 1, 0, flat, 0, 0, -1, 0), m);
     if (low[b]) surface(rings, (x, _, z) => m.vertex(x, bottom, z, 0, -1, 0, shade(wall, 0.7), 0, 0, -1, 0), m, true);
@@ -589,8 +602,162 @@ function voidDeck(m: Mesher, rings: Float64Array[], ground: number, high: number
   for (let i = from; i < m.n; i++) m.extra![i * 4 + 2] = DECK_MARK;
 }
 
+const blend = (a: number, b: number, k: number): number => [16, 8, 0].reduce((c, q) => c | (Math.round(((a >> q) & 255) * (1 - k) + ((b >> q) & 255) * k) << q), 0);
+/** A colour that somebody has mapped, from 16 bits. */
+const mapped = (c: number | undefined): number | null => (c ? ((c >> 11) << 19) | (((c >> 5) & 63) << 10) | ((c & 31) << 3) | 0x030303 : null);
+
+/** Where a point of a slope lies: metres along the slope and metres down it, the mark of a roof, and what covers it (0 nothing, 1 tiles, 2 metal sheets). */
+function rows(x: number, y: number, z: number, nx: number, nz: number, cover: number): [number, number, number, number] {
+  const flat = Math.hypot(nx, nz);
+  return cover && flat > 0.05 ? [(z * nx - x * nz) / flat, -y / flat, -1, cover] : [0, 0, -1, 0];
+}
+
+/** A piece of roof. Its corners are turned so that it is seen from the side its light comes from. */
+function outward(m: Mesher, q: [number, number, number, number, number, number][], colour: number, cover = 0): void {
+  const [a, b, c] = q;
+  const [ux, uy, uz, vx, vy, vz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2], c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+  const ok = (uy * vz - uz * vy) * a[3] + (uz * vx - ux * vz) * a[4] + (ux * vy - uy * vx) * a[5] > 0;
+  const f = q.map((p) => m.vertex(p[0], p[1], p[2], p[3], p[4], p[5], colour, ...rows(p[0], p[1], p[2], p[3], p[5], cover)))[0];
+  for (let i = 1; i + 1 < q.length; i++) ok ? m.triangle(f, f + i, f + i + 1) : m.triangle(f, f + i + 1, f + i);
+}
+
+/** Roofs by shape: 1 hip, 2 gable, 3 pyramid, 4 dome, 5 one slope, 6 barrel. `rise` 0 means: the usual height. */
+function crowned(m: Mesher, r: Float64Array, top: number, shape: number, rise: number, turn: number | null, colour: number, wall: number, cover: number): boolean {
+  if (shape <= 2) return pitched(m, r, top, shape === 1, colour, wall, rise, turn, cover) || inset(m, r, top, rise, colour, cover);
+  const n = r.length / 3;
+  let [cx, cz, x0, z0, x1, z1] = [0, 0, 1e9, 1e9, -1e9, -1e9];
+  for (let i = 0; i < n; i++) {
+    const [x, z] = [r[i * 3], r[i * 3 + 2]];
+    [cx, cz] = [cx + x / n, cz + z / n];
+    [x0, z0, x1, z1] = [Math.min(x0, x), Math.min(z0, z), Math.max(x1, x), Math.max(z1, z)];
+  }
+  const span = Math.min(x1 - x0, z1 - z0);
+  if (shape === 3 || shape === 4) {
+    const high = rise || (shape === 4 ? span / 2 : Math.min(6, span * 0.35));
+    const steps = shape === 4 ? 7 : 1;
+    const at = (k: number, i: number): [number, number, number, number, number, number] => {
+      const a = (k / steps) * (Math.PI / 2);
+      const [w, y] = shape === 4 ? [Math.cos(a), Math.sin(a)] : [1 - k / steps, k / steps];
+      const [dx, dz] = [r[i * 3] - cx, r[i * 3 + 2] - cz];
+      const l = Math.hypot(dx, dz) || 1;
+      const [nx, ny] = shape === 4 ? [Math.cos(a) / l, Math.sin(a) + 0.05] : [high / l, l];
+      const q = Math.hypot(nx * dx, ny, nx * dz) || 1;
+      return [cx + dx * w, top + high * y, cz + dz * w, (nx * dx) / q, ny / q, (nx * dz) / q];
+    };
+    for (let k = 0; k < steps; k++) for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      outward(m, k < steps - 1 ? [at(k, i), at(k, j), at(k + 1, j), at(k + 1, i)] : [at(k, i), at(k, j), at(k + 1, j)], colour, shape === 3 ? cover : 0);
+    }
+    return true;
+  }
+  // the longest side gives the direction of a barrel, and of a slope without one
+  let [long, ux, uz] = [0, 1, 0];
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const [dx, dz] = [r[j * 3] - r[i * 3], r[j * 3 + 2] - r[i * 3 + 2]];
+    const l = Math.hypot(dx, dz);
+    if (l > long) [long, ux, uz] = [l, dx / l, dz / l];
+  }
+  // a slope looks the way it falls: (vx, vz) points down it, or across the barrel
+  const [vx, vz] = shape === 5 && turn !== null ? [Math.sin(turn), -Math.cos(turn)] : [-uz, ux];
+  let [lo, hi] = [1e9, -1e9];
+  for (let i = 0; i < n; i++) {
+    const d = r[i * 3] * vx + r[i * 3 + 2] * vz;
+    [lo, hi] = [Math.min(lo, d), Math.max(hi, d)];
+  }
+  const wide = hi - lo || 1;
+  const high = rise || (shape === 5 ? Math.min(5, wide * 0.2) : Math.min(8, wide * 0.22));
+  const up = (x: number, z: number): number => {
+    const d = (x * vx + z * vz - lo) / wide;
+    return shape === 5 ? high * (1 - d) : high * Math.sqrt(Math.max(0, 1 - (d * 2 - 1) ** 2));
+  };
+  // cut the outline into strips across, so that a barrel is round
+  const strips = shape === 5 ? 1 : 10;
+  const poly: [number, number][] = Array.from({ length: n }, (_, i) => [r[i * 3], r[i * 3 + 2]]);
+  const clip = (p: [number, number][], at: number, keep: 1 | -1): [number, number][] => {
+    const out: [number, number][] = [];
+    p.forEach((a, i) => {
+      const b = p[(i + 1) % p.length];
+      const [da, db] = [(a[0] * vx + a[1] * vz - at) * keep, (b[0] * vx + b[1] * vz - at) * keep];
+      if (da >= 0) out.push(a);
+      if (da > 0 !== db > 0 && Math.abs(da - db) > 1e-9) out.push([a[0] + ((b[0] - a[0]) * da) / (da - db), a[1] + ((b[1] - a[1]) * da) / (da - db)]);
+    });
+    return out;
+  };
+  for (let k = 0; k < strips; k++) {
+    const piece = strips === 1 ? poly : clip(clip(poly, lo + (wide * k) / strips, 1), lo + (wide * (k + 1)) / strips, -1);
+    if (piece.length < 3) continue;
+    const d = (k + 0.5) / strips;
+    const slope = shape === 5 ? -high / wide : (high * (1 - 2 * d) * 2) / (Math.sqrt(Math.max(0.02, 1 - (d * 2 - 1) ** 2)) * wide);
+    const l = Math.hypot(slope, 1);
+    surface([Float64Array.from(piece.flatMap(([x, z]) => [x, top + up(x, z), z]))], (x, y, z) => m.vertex(x, y, z, (-slope * vx) / l, 1 / l, (-slope * vz) / l, colour, 0, 0, -1, 0), m);
+    // the wall under the raised edge
+    piece.forEach((a, i) => {
+      const b = piece[(i + 1) % piece.length];
+      const [ya, yb] = [up(a[0], a[1]), up(b[0], b[1])];
+      if (ya + yb < 0.05 || (strips > 1 && Math.abs((b[0] - a[0]) * ux + (b[1] - a[1]) * uz) > 0.02 && Math.abs((b[0] - a[0]) * vx + (b[1] - a[1]) * vz) < 0.02 && k > 0 && k < strips - 1)) return;
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (len < 0.02) return;
+      for (const s of [1, -1]) {
+        const [nx, nz] = [(-(b[1] - a[1]) / len) * s, ((b[0] - a[0]) / len) * s];
+        const from = m.n;
+        m.wall(a[0], a[1], b[0], b[1], top - 0.02, top - 0.02, top + ya, top + yb, nx, nz, wall);
+        for (let q = from; q < m.n; q++) m.extra![q * 4 + 2] = -1;
+      }
+    });
+  }
+  return true;
+}
+
+/** A hip roof on any outline: four slopes become as many as there are walls, up to a small flat top. */
+function inset(m: Mesher, r: Float64Array, top: number, rise: number, colour: number, cover: number): boolean {
+  const pts: [number, number][] = [];
+  for (let i = 0; i < r.length; i += 3) {
+    const l = pts[pts.length - 1];
+    if (!l || Math.hypot(l[0] - r[i], l[1] - r[i + 2]) > 0.25) pts.push([r[i], r[i + 2]]);
+  }
+  const n = pts.length;
+  if (n < 4 || n > 40) return false;
+  const area = (p: [number, number][]) => p.reduce((s, a, i) => s + a[0] * p[(i + 1) % n][1] - p[(i + 1) % n][0] * a[1], 0) / 2;
+  const whole = area(pts);
+  const side = whole > 0 ? 1 : -1;
+  if (Math.abs(whole) > 1200) return false;
+  const move = (d: number): [number, number][] => pts.map((b, i) => {
+    const [a, c] = [pts[(i + n - 1) % n], pts[(i + 1) % n]];
+    const [l0, l1] = [Math.hypot(b[0] - a[0], b[1] - a[1]), Math.hypot(c[0] - b[0], c[1] - b[1])];
+    const [n0, n1] = [[(-(b[1] - a[1]) / l0) * side, ((b[0] - a[0]) / l0) * side], [(-(c[1] - b[1]) / l1) * side, ((c[0] - b[0]) / l1) * side]];
+    const k = 1 + n0[0] * n1[0] + n0[1] * n1[1];
+    const w = d / Math.max(0.35, k);
+    return [b[0] + (n0[0] + n1[0]) * w, b[1] + (n0[1] + n1[1]) * w];
+  });
+  let d = Math.min(4.5, Math.sqrt(Math.abs(whole)) * 0.3);
+  let inner = move(d);
+  const bad = () => {
+    const left = area(inner) * side;
+    if (left < Math.abs(whole) * 0.06) return true;
+    return inner.some((a, i) => {
+      const [b, p, q] = [inner[(i + 1) % n], pts[i], pts[(i + 1) % n]];
+      return (b[0] - a[0]) * (q[0] - p[0]) + (b[1] - a[1]) * (q[1] - p[1]) < 0; // an edge has turned over
+    });
+  };
+  for (let t = 0; t < 4 && bad(); t++) inner = move((d *= 0.6));
+  if (bad() || d < 0.4) return false;
+  const high = Math.min(rise || 9, d * 0.62);
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    const [a, b, c, e] = [pts[i], pts[j], inner[j], inner[i]];
+    const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+    const [ox, oz] = [((b[1] - a[1]) / l) * side, (-(b[0] - a[0]) / l) * side];
+    const k = Math.hypot(high, d);
+    const [nx, ny, nz] = [(ox * high) / k, d / k, (oz * high) / k];
+    outward(m, [[a[0], top, a[1], nx, ny, nz], [b[0], top, b[1], nx, ny, nz], [c[0], top + high, c[1], nx, ny, nz], [e[0], top + high, e[1], nx, ny, nz]], colour, cover);
+  }
+  surface([Float64Array.from(inner.flatMap(([x, z]) => [x, top + high, z]))], (x, y, z) => m.vertex(x, y, z, 0, 1, 0, shade(colour, 0.95), 0, 0, -1, 0), m);
+  return true;
+}
+
 /** A sloping roof on a building that is close to a rectangle. Returns false for other shapes. */
-function pitched(m: Mesher, r: Float64Array, top: number, hip: boolean, colour: number, wall: number): boolean {
+function pitched(m: Mesher, r: Float64Array, top: number, hip: boolean, colour: number, wall: number, own = 0, turn: number | null = null, cover = 0): boolean {
   // drop corners that lie on a straight wall
   const pts: [number, number][] = [];
   const n = r.length / 3;
@@ -601,11 +768,13 @@ function pitched(m: Mesher, r: Float64Array, top: number, hip: boolean, colour: 
   }
   if (pts.length !== 4) return false;
   const d = (a: number, b: number) => Math.hypot(pts[a]![0] - pts[b]![0], pts[a]![1] - pts[b]![1]);
-  if (d(0, 1) < d(1, 2)) pts.push(pts.shift()!); // the long side comes first
+  // the side along the ridge comes first: the long side, unless the direction of the slope is known
+  const fall = (a: number, b: number) => Math.abs(((pts[b]![0] - pts[a]![0]) * Math.sin(turn!) - (pts[b]![1] - pts[a]![1]) * Math.cos(turn!)) / d(a, b));
+  if (turn === null ? d(0, 1) < d(1, 2) : fall(0, 1) > fall(1, 2)) pts.push(pts.shift()!);
   const short = d(1, 2);
   const long = d(0, 1);
-  if (short < 2.5 || Math.abs(d(0, 1) - d(2, 3)) > 0.35 * long || Math.abs(d(1, 2) - d(3, 0)) > 0.35 * short) return false;
-  const rise = Math.min(3.2, short * 0.28);
+  if (Math.min(short, long) < 2.5 || Math.abs(d(0, 1) - d(2, 3)) > 0.35 * long || Math.abs(d(1, 2) - d(3, 0)) > 0.35 * short) return false;
+  const rise = own || Math.min(3.2, short * 0.28);
   const pull = hip ? Math.min(short / 2, long / 2 - 0.05) / long : 0;
   const mid = (a: number, b: number): [number, number] => [(pts[a]![0] + pts[b]![0]) / 2, (pts[a]![1] + pts[b]![1]) / 2];
   const [e0, e1] = [mid(3, 0), mid(1, 2)];
@@ -625,7 +794,7 @@ function pitched(m: Mesher, r: Float64Array, top: number, hip: boolean, colour: 
     nx /= len;
     ny /= len;
     nz /= len;
-    const first = q.map((v) => m.vertex(v[0], v[1], v[2], nx, ny, nz, c, 0, 0, -1, 0))[0]!;
+    const first = q.map((v) => m.vertex(v[0], v[1], v[2], nx, ny, nz, c, ...rows(v[0], v[1], v[2], nx, nz, c === colour && ny > 0.1 ? cover : 0)))[0]!;
     for (let i = 1; i + 1 < q.length; i++) {
       if (out) m.triangle(first, first + i, first + i + 1);
       else m.triangle(first, first + i + 1, first + i);

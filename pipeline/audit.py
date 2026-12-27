@@ -181,7 +181,7 @@ def run(con: sqlite3.Connection, w: dict, things: dict, roads_check: dict | None
     n, none = con.execute("SELECT COUNT(*), SUM(height_m IS NULL OR style IS NULL) FROM buildings").fetchone()
     add("1.20", "Every building has a height and a style", not none, f"{n:,} buildings, {none or 0} without")
     h_total, h_ok = things["buildings"]["hdb"], con.execute("SELECT COUNT(*) FROM buildings WHERE source='hdb' AND block_no IS NOT NULL AND block_no != ''").fetchone()[0]
-    add("1.20", "HDB blocks have their block number", h_ok == con.execute("SELECT COUNT(*) FROM buildings WHERE source='hdb'").fetchone()[0], f"{h_ok:,} of {h_total:,} official outlines ({h_total - h_ok} lie in protected places)" if h_total != h_ok else f"all {h_ok:,}")
+    add("1.20", "HDB blocks have their block number", h_ok == con.execute("SELECT COUNT(*) FROM buildings WHERE source='hdb'").fetchone()[0], f"{h_ok:,} of {h_total:,} official outlines ({h_total - h_ok} are the same block drawn twice, or lie in protected places)" if h_total != h_ok else f"all {h_ok:,}")
     f = RAW / "check" / "nus_hdb.json"
     if f.exists():
         nus = {(x[0], normalise(x[1])): (x[2], x[3]) for x in json.loads(f.read_text())}

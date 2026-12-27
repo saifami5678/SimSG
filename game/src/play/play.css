@@ -177,5 +177,14 @@ article { padding: 10px 0; border-bottom: 1px solid var(--edge); } article h3 { 
   #menu footer { left: 16px; right: 16px; max-width: none; text-align: left; } .cover { padding-bottom: 84px; }
 }
 @media (max-width: 1100px) { #guide { max-width: 34vw; } }
-@media (max-width: 720px) { #guide { max-width: 88vw; } }
+@media (max-width: 720px) { #guide { max-width: 88vw; } .cover { padding-right: 22px; } }
 [data-input="touch"] #prompt { pointer-events: auto; }
+/* a phone held sideways: the four small buttons go in a row, and the title gets smaller */
+@media (max-height: 480px) {
+  #touch .top { grid-auto-flow: column; top: 96px; gap: 6px; }
+  #touch .top button { min-width: 50px; min-height: 36px; font-size: 12px; }
+  #touch .pads { bottom: 18px; }
+  [data-hand="left"] #touch .top { right: 14px; }
+  .cover { padding-top: 12px; padding-bottom: 40px; }
+  .cover h1 { font-size: 46px; } .cover h1 + p { margin: 6px 0 8px; font-size: 1.1em; }
+}

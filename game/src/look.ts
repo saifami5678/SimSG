@@ -23,15 +23,15 @@ export const HOUSES: HouseLook[] = [
   H('HDB block', [0xe9e4d8, 0xe3d9c4, 0xdfe3e0, 0xeadfce, 0xd9dfe4, 0xe8dcd2], 0xb9b5ab, [2.8, 3.2, 0.6, 0.45], 0, 3.2),
   H('HDB point block', [0xe7e3da, 0xdde3e6, 0xeadccb, 0xe2ddcf, 0xd7dcd2], 0xb3b0a7, [2.8, 2.9, 0.55, 0.5], 0, 3.2),
   H('Private flats', [0xe6e2da, 0xd6d3cb, 0xe9e6e1, 0xcfd3d4, 0xded3c4], 0xa8a79f, [3.2, 2.6, 0.72, 0.62], 0.25),
-  H('House', [0xf0eadf, 0xe9ddc9, 0xe4e4df, 0xf3efe6, 0xdcd3c5], 0xa9593f, [3.3, 3.4, 0.45, 0.45]),
-  H('Shophouse', [0xe8c9a4, 0xb8d1c6, 0xe6b7a5, 0xd5dbe3, 0xefdfae, 0xc4d7b4, 0xe9e2d3], 0xb0634a, [3.8, 1.9, 0.55, 0.6]),
-  H('Offices', [0x9fb1ba, 0x8ba2ae, 0xb5bfc2, 0xa7a8a3, 0x7d959f], 0x8f9698, [4.0, 1.6, 0.9, 0.78], 0.8),
+  H('House', [0xf0eadf, 0xe9ddc9, 0xe4e4df, 0xf3efe6, 0xdcd3c5], 0x9a5641, [3.3, 3.4, 0.45, 0.45]),
+  H('Shophouse', [0xe8c9a4, 0xb8d1c6, 0xe6b7a5, 0xd5dbe3, 0xefdfae, 0xc4d7b4, 0xe9e2d3], 0x9c5a45, [3.8, 1.9, 0.55, 0.6]),
+  H('Offices', [0x9fb1ba, 0x8ba2ae, 0xb5bfc2, 0xa7a8a3, 0x7d959f], 0x8f9698, [4.6, 1.6, 0.9, 0.78], 0.8),
   H('Shopping mall', [0xd9d6cf, 0xc9cfd1, 0xe0d8cb, 0xbfc7c9], 0xa9aaa5, [5.0, 5.0, 0.65, 0.5], 0.35),
   H('Factory or warehouse', [0xd3d5d2, 0xc5cccd, 0xdcd9d0, 0xbcc6cb], 0xb4b8b8, [6.0, 7.0, 0.6, 0.2]),
   H('School or campus', [0xe9e1cf, 0xe3d5c0, 0xdde2dc, 0xe6cdb8], 0xb2806a, [3.8, 3.0, 0.7, 0.42]),
   H('Place of worship', [0xf0ece2, 0xeadfcb, 0xe7e7e3], 0xb5694a, [5.0, 3.6, 0.35, 0.6]),
   H('Public building', [0xdedad0, 0xd3d6d4, 0xe5ddce], 0xa9aaa4, [4.0, 2.8, 0.65, 0.5], 0.2),
-  H('Hotel', [0xe2dbcf, 0xcfc8bb, 0xdadcdc], 0xa5a49c, [3.4, 2.4, 0.7, 0.6], 0.3),
+  H('Hotel', [0xe2dbcf, 0xcfc8bb, 0xdadcdc], 0xa5a49c, [4.0, 2.4, 0.7, 0.6], 0.3),
   H('Car park', [0xcfcfc9, 0xc7c9c6], 0x9c9f9e, [3.0, 40, 0.97, 0.45]),
   H('Canopy', [0xc9cdcc], 0xbfc6c6, [40, 40, 0, 0]),
   H('Station', [0xcfd4d3, 0xd9d9d4], 0xa7aead, [5.0, 3.0, 0.8, 0.5], 0.4),
@@ -39,7 +39,7 @@ export const HOUSES: HouseLook[] = [
   H('Protected place', [0xbdbdb6], 0xa9a9a2, [40, 40, 0, 0]),
   H('Tank', [0xdcdedb, 0xe6e6e2], 0xcfd2cf, [40, 40, 0, 0]),
 ];
-export const HEIGHT_FROM = ['HDB storeys', 'OpenStreetMap height', 'OpenStreetMap storeys', 'the usual height for this kind of building', 'a plain shape, protected place', 'the usual height of a covered walkway'];
+export const HEIGHT_FROM = ['HDB storeys', 'OpenStreetMap height', 'OpenStreetMap storeys', 'the usual height for this kind of building', 'a plain shape, protected place', 'the usual height of a covered walkway', 'the storeys of the most similar neighbours'];
 
 export const ASPHALT = 0x55595c;
 export const KERB = 0xb9b8b2;

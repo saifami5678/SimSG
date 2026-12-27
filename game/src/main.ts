@@ -85,8 +85,10 @@ function houseFacts({ tile, number: i }: House): [string, string[]] {
   const [block, name] = [tile.text(text[i * 2]!), tile.text(text[i * 2 + 1]!)];
   const [from, year, storeys] = [info[i * 3]!, info[i * 3 + 1]!, info[i * 3 + 2]!];
   const facts = [name && block ? `${look.name}, number ${block}` : look.name];
-  if (storeys) facts.push(plural(storeys, 'storey'));
-  facts.push(`${high[i]! / 10} m tall, from ${HEIGHT_FROM[from]}`);
+  const guess = from === 3 || from === 6;
+  if (storeys) facts.push(`${guess ? 'About ' : ''}${plural(storeys, 'storey')}`);
+  const tall = Math.round(high[i]! / 10 + (tile.get('houseCrown')[i * 2] ?? 0) / 4);
+  facts.push(`${guess ? 'About ' : ''}${tall} m tall, from ${HEIGHT_FROM[from]}${guess ? '. Nobody has published the real height' : ''}`);
   if (year) facts.push(`Built in ${1900 + year}`);
   return [name || (block ? `Block ${block}` : look.name), facts];
 }

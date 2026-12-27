@@ -1,45 +1,45 @@
 {
- "openMs": 2195,
+ "openMs": 2647,
  "search": {
   "tried": 50,
   "right": 50,
   "wrong": []
  },
  "tile": {
-  "mean": 19.99374999999418,
-  "worst": 59.60000000009313,
-  "triangles": 426085
+  "mean": 59.481249999953434,
+  "worst": 142.09999999962747,
+  "triangles": 679025
  },
  "flight": {
   "frames": 701,
-  "median": 4.5,
-  "p95": 19.5,
-  "worst": 38.60000000009313,
+  "median": 4.400000000372529,
+  "p95": 37.40000000037253,
+  "worst": 95.79999999981374,
   "withoutDetailBelow": 0,
   "holes": 0,
   "tilesKept": 39
  },
  "places": {
-  "01 BKE and PIE junction": 561026,
-  "02 Jurong East": 560171,
-  "03 Dhoby Ghaut": 793389,
-  "04 Marina Bay": 494817,
-  "05 Changi Airport": 303451,
-  "06 Sengkang LRT loop": 708028,
-  "07 Punggol LRT loop": 591907,
-  "08 Bishan station and depot": 704802,
-  "09 Tunnel mouth of the CTE": 792905,
-  "10 KPE and PIE junction": 711017,
-  "11 Raffles Place": 693684,
-  "12 Clarke Quay and the river": 787815,
-  "13 Woodlands Checkpoint": 319181,
-  "14 Tuas Link": 230869,
-  "15 Bukit Timah Hill": 651133,
-  "16 Sentosa Gateway": 694515,
-  "17 Bukit Panjang LRT": 568246,
-  "18 Orchard Road": 726794,
-  "19 Tampines": 602744,
-  "20 Paya Lebar": 816750
+  "01 BKE and PIE junction": 641640,
+  "02 Jurong East": 680447,
+  "03 Dhoby Ghaut": 1023822,
+  "04 Marina Bay": 726880,
+  "05 Changi Airport": 491817,
+  "06 Sengkang LRT loop": 1211979,
+  "07 Punggol LRT loop": 981140,
+  "08 Bishan station and depot": 967117,
+  "09 Tunnel mouth of the CTE": 1078707,
+  "10 KPE and PIE junction": 951442,
+  "11 Raffles Place": 862950,
+  "12 Clarke Quay and the river": 1069758,
+  "13 Woodlands Checkpoint": 378427,
+  "14 Tuas Link": 232783,
+  "15 Bukit Timah Hill": 807865,
+  "16 Sentosa Gateway": 1045613,
+  "17 Bukit Panjang LRT": 719374,
+  "18 Orchard Road": 955370,
+  "19 Tampines": 980253,
+  "20 Paya Lebar": 1175809
  },
  "errors": []
 }

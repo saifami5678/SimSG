@@ -47,7 +47,7 @@ The game saves by itself every five minutes and when you sleep. To move a life t
 | `index.html` | The game |
 | `map.html` | The map alone: fly over the island and look for any street |
 | `map_tiles/`, `city_data/`, `people/` | The city, its traffic network, and 27 people |
-| `docs/` | The plan in three parts, with a tick for each thing that is done |
+| `docs/` | The plan in three parts |
 | `reports/` | What was checked, and what did not pass |
 | `game/`, `pipeline/`, `tools/` | The source code. `cd game && npm install && npm run play` builds the game |
 
@@ -56,6 +56,9 @@ The game saves by itself every five minutes and when you sleep. To move a life t
 - **Real:** streets, buildings, tracks, stations, exits, bus stops, bus routes, station names, fares from 26 December 2026, public holidays, sunrise and sunset.
 - **Made up:** shops, brands, food prices, people, friends and phone apps.
 - **Estimated:** how often each train and bus comes. The real timetable needs a free key from LTA DataMall.
-- Buildings have the right place, size and height, but their fronts are drawn by rule. They do not copy the real ones.
+- **Building outlines** are the mapped ones, to within a few centimetres of the source.
+- **Building heights** are recorded for one building in three: every HDB block, and most towers in the centre. Nobody has published the rest, so the map fills them in from similar neighbours. In the map, click a building to see which kind it is. The numbers are in [reports/buildings.md](reports/buildings.md).
+- **Fronts** (windows, doors, signs) are drawn by rule and do not copy the real ones.
+- What works and what is missing in the game: [reports/game_audit.md](reports/game_audit.md).
 
 Map © OpenStreetMap contributors. Contains information from LTA DataMall and data.gov.sg. All sources: [LICENCES.md](LICENCES.md). This is an independent project, and no agency or company endorses it.

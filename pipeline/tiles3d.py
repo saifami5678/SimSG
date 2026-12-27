@@ -18,7 +18,7 @@ from shapely.geometry import box
 
 from . import geo, geom, ground, nature, tilefile, tiles
 from .buildings import STYLES as BUILDING_STYLES
-from .buildings import ROOFS
+from .buildings import NEAR, ROOFS
 from .graph import offset
 from .paths import WORK
 from .lanes import bus_lane
@@ -321,16 +321,16 @@ class World:
         self.track_tree = STRtree(self.tracks)
 
     def _buildings(self) -> None:
-        rows = self.con.execute("SELECT id, name, block_no, height_m, style, geom, base_m, low_m, roof, height_source, year, storeys FROM buildings").fetchall()
+        rows = self.con.execute("SELECT id, name, block_no, height_m, style, geom, base_m, low_m, roof, height_source, year, storeys, roof_m, roof_turn, wall_rgb, roof_rgb FROM buildings").fetchall()
         # covered walkways are roofs on posts
         from .world import polygons as lta_polygons
         for (g,) in [(g,) for *_, g in lta_polygons("covered_linkway", ())]:
             for p in polygons(shapely.simplify(g, 0.15)):
                 c = p.centroid
                 b = float(self.fit.at([c.x], [c.y])[0])
-                rows.append((0, None, None, 3.0, "roof", shapely.to_wkb(p), b, 2.7, "flat", "covered walkway", None, None))
+                rows.append((0, None, None, 3.0, "roof", shapely.to_wkb(p), b, 2.7, "flat", "covered walkway", None, None, None, None, None, None))
         self.b_rows = rows
-        self.b_shape = shapely.simplify(shapely.from_wkb(np.array([r[5] for r in rows], dtype=object)), 0.25)
+        self.b_shape = shapely.simplify(shapely.from_wkb(np.array([r[5] for r in rows], dtype=object)), 0.04)
         c = shapely.get_coordinates(shapely.centroid(self.b_shape))
         self.b_tile = _by_tile(c[:, 0], c[:, 1])
 
@@ -667,7 +667,7 @@ class World:
         # ---- buildings
         ids = self.b_tile.get(t, ())
         if len(ids):
-            v_all, n_all, b_of, base, low, high, style, roof, text, info = [], [], [], [], [], [], [], [], [], []
+            v_all, n_all, b_of, base, low, high, style, roof, text, info, crown, paint = [], [], [], [], [], [], [], [], [], [], [], []
             count = 0
             for i in ids:
                 r = self.b_rows[i]
@@ -684,6 +684,8 @@ class World:
                     high.append(r[3] * 10)
                     style.append(BUILDING_STYLES.index(r[4]))
                     roof.append(ROOFS.index(r[8]))
+                    crown.append([min(255, round((r[12] or 0) * 4)), 0 if r[13] is None else 1 + round(r[13] % 360 / 1.5)])
+                    paint.append([rgb565(r[14]), rgb565(r[15])])
                     text.append([name(r[2]), name(r[1])])
                     info.append([HEIGHT_FROM.index(r[9]), (r[10] or 1900) - 1900, min(255, r[11] or 0)])
                     count += 1
@@ -695,6 +697,8 @@ class World:
             out.add("houseHigh", high, "u2")
             out.add("houseStyle", style, "u1")
             out.add("houseRoof", roof, "u1")
+            out.add("houseCrown", crown, "u1")
+            out.add("housePaint", paint, "u2")
             out.add("houseText", text, "u2")
             out.add("houseInfo", info, "u1")
         # ---- plain boxes
@@ -742,7 +746,12 @@ class World:
         out.add(label + "Info", b, "u1")
 
 
-HEIGHT_FROM = ("HDB storeys", "OpenStreetMap height", "OpenStreetMap storeys", "usual height for this kind", "plain shape, protected place", "covered walkway")
+HEIGHT_FROM = ("HDB storeys", "OpenStreetMap height", "OpenStreetMap storeys", "usual height for this kind", "plain shape, protected place", "covered walkway", NEAR)
+
+
+def rgb565(c: int | None) -> int:
+    """A colour in 16 bits. 0 means: no colour is mapped."""
+    return 0 if c is None else max(1, (c >> 19) << 11 | (c >> 10 & 63) << 5 | (c >> 3 & 31))
 
 
 def _denser(q: np.ndarray, step: float) -> np.ndarray:

@@ -10,5 +10,9 @@
   },
   "tracks": [
     {"lines": ["TEL", "DTL"], "box": [103.944, 1.313, 103.972, 1.336], "status": "open", "why": "Bayshore to Sungei Bedok, and Expo to Sungei Bedok, opened on 26 December 2026", "source": "https://www.asiaone.com/singapore/thomson-east-coast-line-stage-five-opening"}
+  ],
+  "supertrees": {"ways": [172288951, 172288957, 172288960, 591619300, 591619301, 591619302], "why": "Six trees of steel at Gardens by the Bay are mapped as plain towers. The other twelve are found by their tags", "source": "https://www.gardensbythebay.com.sg"},
+  "landmarks": [
+    {"kind": "lotus", "name": "ArtScience Museum", "lon": 103.85927, "lat": 1.28631, "height": 60, "radius": 34, "why": "Only small roofs are mapped. Ten fingers, the highest 60 m: drawn by hand from these public facts, not measured"}
   ]
 }

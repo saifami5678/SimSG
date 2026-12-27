@@ -30,6 +30,9 @@
 | 27 Dec 2026 | 1.13, 1.17, 1.24 to 1.26 | 3D tiles for the whole island, and a viewer that loads them as you fly | `tools/check_viewer.mjs`: 50 of 50 street searches right, a tile takes about 20 ms, and a flight from Tuas to Changi has no holes |
 | 27 Dec 2026 | 1.27 | Final audit of the whole island | 28 of 32 checks pass. Not passed: 13 of 25,951 crossings too close, 114 of 187,550 stretches too steep, bus 254. Not possible yet: LTA's route distances (free key). 75 pipeline tests and 21 viewer tests pass |
 | 27 Dec 2026 | 1.26 | Faster drawing: the far island and small paths are cut into squares, and only those in view are drawn | On this PC's Intel UHD 615 a frame over Bishan went from 33 ms to 20 ms, and one near Marina South had taken 41 ms before. Street level stayed at about 22 ms. Old and new pictures differ in at most 0.12% of their pixels |
+| 27 Dec 2026 | Parts 2 and 3, first playable version | The game in the browser: trains, buses, driving, phone, money, five jobs, 20 friends, weather, day and night | What works and what is missing: [game_audit.md](game_audit.md) |
+| 27 Dec 2026 | 1.20 again | Buildings checked for exact shapes and heights | Unknown heights now come from similar neighbours, tested on known ones. Mapped roof shapes, colours and building parts are drawn. 8 HDB street codes had the wrong street, which gave about 80 blocks another block's storeys: found by distance and corrected. Numbers: [buildings.md](buildings.md) |
+| 27 Dec 2026 | 1.20 again | Overlapping outlines from two sources | A wall is no longer drawn twice in the same place. Towers whose lower floors are not mapped now reach the ground |
 
 ## Decisions
 

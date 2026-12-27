@@ -8,6 +8,8 @@ import type { Tile } from '../tilefile';
 import { Packs } from '../tilefile';
 import { Bodies, type Look, type Pose } from './bodies';
 import { CityData, type Door, type Lane } from './citydata';
+import { Animals } from './animals';
+import { Festive } from './festive';
 import { Crowd, lookFor, type Walker } from './crowd';
 import { Fronts } from './fronts';
 import { Input } from './input';
@@ -23,7 +25,7 @@ import { $, closeDialog, dialog, dialogOpen, el, fade, Hud } from './ui';
 import { CARS, type CarKind, Fleet, paintOf } from './vehicles';
 import { tr } from './words';
 import { glowPicture, type Level, World } from './world';
-import { type Cents, clamp, Clock, clockText, DAY, dayOf, far, hourOf, longDate, luck, money, pick } from '../sim/core';
+import { type Cents, clamp, Clock, clockText, dateOf, DAY, dayOf, far, hourOf, longDate, luck, money, pick } from '../sim/core';
 import { goodsFor, hoursText, isShop, openAt, shopName } from '../sim/goods';
 import { type JobKind, JOBS, Life } from '../sim/life';
 import { AMBER, light, RED } from '../sim/lights';
@@ -60,6 +62,8 @@ export class Game {
   readonly fronts: Fronts;
   readonly bodies = new Bodies('people');
   readonly crowd: Crowd;
+  readonly animals: Animals;
+  readonly festive = new Festive();
   readonly traffic: Traffic;
   readonly movers: Movers;
   readonly fleet: Fleet;
@@ -125,7 +129,8 @@ export class Game {
     const spot = new MeshBasicMaterial({ map: glowPicture(), transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide });
     const beam = new MeshBasicMaterial({ map: glowPicture('rgba(255,244,214,0.5)', 'rgba(255,240,200,0)'), transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
     this.fleet = new Fleet(level.cars + 20, spot, beam);
-    this.world.outside.add(this.movers.group, this.fleet, this.fronts.group);
+    this.animals = new Animals((x, z) => this.world.far.cover(x, z), (x, y, z) => this.surface.floor(x, y, z, 0), (x, y, z) => !this.surface.roof(x, y, z));
+    this.world.outside.add(this.movers.group, this.fleet, this.fronts.group, this.animals.group, this.festive.group);
     this.world.scene.add(this.bodies);
     this.input = new Input(canvas, $('touch'));
     this.hud = new Hud(this.life, this.input);
@@ -183,6 +188,9 @@ export class Game {
   enter(info: RoomInfo, back: { x: number; y: number; z: number; h: number }, real = false, station = -1, outer: Extract<At, { at: 'room' }> | null = null): void {
     this.leaveNow();
     const room = makeRoom(info);
+    // a helper starts the shift behind the counter of the stall or cafe where they work
+    const counter = room.uses.find((u) => u.act === 'shop');
+    if (counter && ['hawker', 'cafe'].includes(this.life.job.where) && this.closest([this.life.job.where], this.life.home, 9000, false)?.id === info.id) room.uses.push({ ...counter, x: counter.x - 1, label: 'Start work', act: 'work', arg: this.life.job.where, r: 1.3 });
     const o = real ? { x: back.x, y: back.y + this.life.home.floor * 2.8 + 0.4, z: back.z } : { x: Math.round(back.x), y: -500, z: Math.round(back.z) };
     room.group.position.set(o.x, o.y, o.z);
     this.world.inside.add(room.group);
@@ -1669,6 +1677,8 @@ export class Game {
       });
     } else {
       if (!this.world.deep) this.crowd.draw(eye);
+      this.animals.group.visible = !this.world.deep;
+      if (!this.world.deep) this.animals.draw();
       for (const w of this.crowd.walkers) if (Math.hypot(w.x - eye.x, w.z - eye.z) < 45) under(w.x, w.y, w.z);
       if (s.at === 'platform') {
         const share = clamp(0.12 + rush(t) * 0.75, 0, 1) * (this.play.transit.arrivals('train', s.kit.p.station, t, 1, s.id).length ? 1 : 0);
@@ -1926,6 +1936,7 @@ export class Game {
       const st = this.nearestStationCached();
       const busy = clamp(1.15 - st.d / 900, 0.35, 1.1);
       this.crowd.step(Math.min(0.1, game), t, this.me, w.rain, this.traffic.cars, hidden, st.name, busy);
+      if (s.at === 'street') this.animals.step(Math.min(0.1, game), hourOf(t), this.me, w.rain);
     }
     this.slow -= real;
     if (this.slow <= 0) {
@@ -1935,6 +1946,8 @@ export class Game {
       this.city.trim(where, 1900);
       if (this.frames % 3 === 0) this.survey();
       if (s.at === 'street' || s.at === 'drive' || s.at === 'captain') this.fronts.update(this.placesNear, this.me, (x, z) => this.world.land(x, z));
+      const date = dateOf(t);
+      this.festive.update(this.world.camera.position, date.getUTCMonth() + 1, date.getUTCDate(), this.world.city.version, () => this.world.posts());
       this.look();
       this.guideStep();
       this.hud.update(t, w.name, w.temp, this.where(), s.at === 'drive' ? Math.abs(s.v) * 3.6 : s.at === 'captain' ? s.v * 3.6 : s.at === 'ride' ? s.m.v * 3.6 : null);

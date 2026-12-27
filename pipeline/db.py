@@ -49,7 +49,7 @@ CREATE TABLE bus_paths (service TEXT NOT NULL REFERENCES bus_services(service), 
   length_m REAL, breaks INTEGER, note TEXT, shape BLOB, {_SRC}, PRIMARY KEY (service, direction));
 CREATE TABLE buildings (id INTEGER PRIMARY KEY, name TEXT, block_no TEXT, street TEXT, use TEXT, height_m REAL,
   storeys INTEGER, height_source TEXT NOT NULL, style TEXT NOT NULL, geom BLOB NOT NULL, base_m REAL, low_m REAL, roof TEXT, year INTEGER,
-  door_x REAL, door_z REAL, {_SRC});
+  door_x REAL, door_z REAL, roof_m REAL, roof_turn REAL, wall_rgb INTEGER, roof_rgb INTEGER, {_SRC});
 CREATE TABLE pois (id INTEGER PRIMARY KEY, name TEXT, kind TEXT NOT NULL, x REAL, y REAL, z REAL, tags_json TEXT, {_SRC});
 CREATE TABLE landuse (id INTEGER PRIMARY KEY, kind TEXT NOT NULL, geom BLOB NOT NULL, {_SRC});
 CREATE TABLE water (id INTEGER PRIMARY KEY, name TEXT, kind TEXT NOT NULL, geom BLOB NOT NULL, {_SRC});

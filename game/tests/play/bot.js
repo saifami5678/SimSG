@@ -50,7 +50,7 @@ globalThis.bot = {
   async place(f) {
     const g = this.g;
     if (Math.hypot(f.x - g.me.x, f.z - g.me.z) > 60) await this.walk({ x: f.x, z: f.z, name: f.name || f.kind }, 45);
-    await this.run(3);
+    for (let i = 0; i < 20 && !g.fronts.list.has(f); i++) await this.run(0.5);
     const q = g.fronts.list.get(f);
     if (!q) return this.walk({ x: f.x, z: f.z, name: f.name || f.kind }, 2.4);
     await this.walk({ x: q.x, y: q.y, z: q.z, name: f.name || f.kind }, 0.9);

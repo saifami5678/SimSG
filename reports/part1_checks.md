@@ -29,10 +29,10 @@
 | 1.19 | Bukit Timah Hill is the highest point, about 164 m | ✅ | 162.2 m at 1.3549, 103.7760 |
 | 1.19 | No road floats or is buried by more than 0.3 m | ✅ | 99.39% of 1,054,863 points. 0.62% more lie on ramps and in cuttings, which have walls |
 | 1.19 | The Singapore River is below its banks | ✅ | water at 2.2 m, banks at 4.6 m, below the bank at 100.0% of the shore |
-| 1.20 | Every building has a height and a style | ✅ | 128,024 buildings, 0 without |
-| 1.20 | HDB blocks have their block number | ✅ | all 13,509 |
-| 1.20 | HDB heights agree with the NUS set within 10% | ✅ | 10,858 of 10,951 blocks found in both (99.2%). The number of storeys is the same for 100.0% |
-| 1.21 | Trees never stand on a road, track or path | ✅ | 150,000 of 2,321,171 trees tested: 0 on a road, 0 on a track, 0 on a path |
+| 1.20 | Every building has a height and a style | ✅ | 128,017 buildings, 0 without |
+| 1.20 | HDB blocks have their block number | ✅ | 13,501 of 13,509 official outlines (8 are the same block drawn twice, or lie in protected places) |
+| 1.20 | HDB heights agree with the NUS set within 10% | ✅ | 10,818 of 10,916 blocks found in both (99.1%). The number of storeys is the same for 100.0% |
+| 1.21 | Trees never stand on a road, track or path | ✅ | 150,000 of 2,321,129 trees tested: 0 on a road, 0 on a track, 0 on a path |
 | 1.22 | The number of lamp posts equals LTA's (pilot) | ✅ | LTA 1,155, map 1,155. Whole island: LTA 126,916, map 126,916 |
 | 1.22 | Every named road has a name sign | ✅ | 4,773 names, 0 without, 29,869 signs |
-| 1.23 | Nothing inside a protected place can be found | ✅ | 0 buildings and 0 names inside 143 km2 of protected land. 3,132 buildings left out, 5,670 roads hidden, 423 plain shapes at prisons, power stations and water works |
+| 1.23 | Nothing inside a protected place can be found | ✅ | 0 buildings and 0 names inside 143 km2 of protected land. 3,132 buildings left out, 5,670 roads hidden, 433 plain shapes at prisons, power stations and water works |

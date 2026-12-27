@@ -22,7 +22,7 @@ export function real(m: MeshLambertMaterial, water = false): MeshLambertMaterial
   vSpot = (modelMatrix * w).xyz; }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vSpot; uniform float uWet; uniform vec3 uAir; uniform float uGrain; uniform float uTime; uniform float uNight; uniform vec4 uGate[24]; uniform int uGates;
+varying vec3 vSpot; uniform float uWet; uniform vec3 uAir; uniform float uGrain; uniform float uTime; uniform float uNight; uniform vec4 uGate[24]; uniform int uGates; uniform vec3 uSunAt; uniform vec3 uSunC;
 float chance(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(chance(i), chance(i + vec2(1.0, 0.0)), f.x), mix(chance(i + vec2(0.0, 1.0)), chance(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
@@ -38,11 +38,23 @@ if (uGrain > 0.0) {
   diffuseColor.rgb *= 1.0 + g * uGrain;
 }`)
       .replace('#include <opaque_fragment>', `${water ? `{
-  float w = sin(vSpot.x * 0.9 + uTime * 1.1) * sin(vSpot.z * 0.7 - uTime * 0.8) + 0.5 * sin(vSpot.x * 2.3 - vSpot.z * 1.7 + uTime * 2.0);
+  // small waves near the eye, that melt into broad gusts far away
+  float away = length(vViewPosition);
+  vec2 q = vSpot.xz;
+  float near = 1.0 - smoothstep(40.0, 260.0, away), mid = 1.0 - smoothstep(300.0, 1600.0, away);
+  float w = (soft(mat2(0.8, 0.6, -0.6, 0.8) * q * 0.9 + uTime * vec2(0.5, 0.35)) + soft(mat2(0.6, -0.8, 0.8, 0.6) * q * 1.7 - uTime * vec2(0.6, 0.25)) - 1.0) * near
+    + (soft(mat2(0.96, 0.28, -0.28, 0.96) * q * 0.13 + uTime * 0.12) - 0.5) * 0.7 * mid;
+  float u = (soft(mat2(0.28, 0.96, -0.96, 0.28) * q * 1.1 - uTime * vec2(0.4, 0.5)) - 0.5) * 1.5 * near + (soft(mat2(0.71, -0.71, 0.71, 0.71) * q * 0.15 - uTime * 0.1) - 0.5) * 0.7 * mid;
+  float gust = soft(mat2(0.94, 0.34, -0.34, 0.94) * q * 0.0065 + uTime * 0.01) + 0.5 * soft(q * 0.019) - 0.75;
   vec3 v = normalize(vViewPosition);
-  vec3 up = normalize((viewMatrix * vec4(0.05 * w, 1.0, 0.04 * w, 0.0)).xyz);
+  vec3 up = normalize((viewMatrix * vec4(0.09 * w, 1.0, 0.09 * u, 0.0)).xyz);
   float f = pow(1.0 - clamp(dot(v, up), 0.0, 1.0), 4.0);
-  if (uGrain > 0.0) outgoingLight = mix(outgoingLight * (0.62 + 0.1 * w), uAir, 0.12 + 0.75 * f);
+  if (uGrain > 0.0) {
+    outgoingLight = mix(outgoingLight * (0.6 + 0.16 * w + 0.12 * gust), uAir, clamp(0.12 + (0.72 + 0.16 * gust) * f, 0.0, 1.0));
+    vec3 sun = normalize((viewMatrix * vec4(uSunAt, 0.0)).xyz);
+    vec3 bent = normalize((viewMatrix * vec4(0.42 * w, 1.0, 0.42 * u, 0.0)).xyz);
+    outgoingLight += uSunC * pow(clamp(dot(reflect(-v, bent), sun), 0.0, 1.0), 90.0) * (0.5 + 0.5 * mid);
+  }
 }` : `if (uWet > 0.01) {
   vec3 up = normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz);
   float level = smoothstep(0.9, 0.99, dot(normal, up));
@@ -99,6 +111,16 @@ float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.545
       '#include <color_fragment>',
       /* glsl */ `#include <color_fragment>
 vLit = 0.0;
+if (vWall.z < 0.0 && vWall.z > -1.5 && vWall.w > 0.5 && uGrain > 0.0) {
+  // roofs: rows of clay tiles, or sheets of metal, with weather on them
+  bool clay = vWall.w < 1.5;
+  float close = 1.0 - smoothstep(18.0, 130.0, vFar);
+  float down = vWall.y / (clay ? 0.34 : 2.6), across = vWall.x / (clay ? 0.25 : 0.62);
+  float one = dice(vec2(floor(across), floor(down)));
+  float edge = clay ? 0.34 * smoothstep(0.62, 1.0, fract(down)) + 0.16 * abs(fract(across) - 0.5) : 0.3 * step(0.93, fract(across));
+  float old = dice(floor(vWall.xy / vec2(1.7, 2.9))) * 0.6 + dice(floor(vWall.xy / vec2(0.6, 5.0))) * 0.4;
+  diffuseColor.rgb *= 1.04 - close * (edge + (clay ? 0.16 : 0.03) * one) - (1.0 - smoothstep(60.0, 420.0, vFar)) * 0.14 * old;
+}
 if (vWall.z >= 0.0 && vWall.y > 0.0) {
   int k = int(vWall.z);
   float luck = floor(fract(vWall.z) * 64.0 + 0.5) / 64.0; // rounded, so that it is the same all over the wall

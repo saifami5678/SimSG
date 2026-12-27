@@ -197,10 +197,29 @@ def rides(con: sqlite3.Connection, src: Path = CLIP) -> list[dict]:
     return sorted(out, key=lambda d: (d["line"], d["name"]))
 
 
+TOWER_M = 45.0
+TOWER = f"height_m - COALESCE(low_m, 0) >= {TOWER_M:.0f} OR height_m >= {TOWER_M * 1.5:.0f}"
+
+
+def towers(con: sqlite3.Connection) -> list[tuple]:
+    """High buildings keep their real outline in the far view, so the skyline has the right shapes. Tallest first: (x, z, base dm, low dm, high dm, style, wall colour, corners in 0.1 m from x and z)."""
+    from .buildings import STYLES
+    from .tiles3d import polygons, rgb565
+    out = []
+    for g, base, low, high, crown, style, wall in con.execute(f"SELECT geom, base_m, low_m, height_m, roof_m, style, wall_rgb FROM buildings WHERE {TOWER} ORDER BY height_m DESC"):
+        for p in polygons(shapely.simplify(shapely.from_wkb(g), 1.2)):
+            c = shapely.get_coordinates(shapely.orient_polygons(p).exterior)[:-1]
+            if len(c) < 3 or p.area < 12:
+                continue
+            m = np.rint((c.min(axis=0) + c.max(axis=0)) / 2)
+            out.append((m[0] - geo.ORIGIN_E, geo.ORIGIN_N - m[1], base * 10, (low or 0) * 10, (high + (crown or 0) * 0.5) * 10, STYLES.index(style), rgb565(wall), np.rint((c - m) * [10, -10]).astype(int)))
+    return out
+
+
 def far_houses(con: sqlite3.Connection) -> np.ndarray:
     """Bigger buildings as turned boxes: x, z, base (dm), width, length, turn, height (dm), style."""
     from .buildings import STYLES
-    rows = con.execute("SELECT geom, base_m, low_m, height_m, style FROM buildings WHERE height_m >= 9 OR style IN ('factory','mall','public','school','carpark')").fetchall()
+    rows = con.execute(f"SELECT geom, base_m, low_m, height_m, style FROM buildings WHERE NOT ({TOWER}) AND (height_m >= 9 OR style IN ('factory','mall','public','school','carpark'))").fetchall()
     if not rows:
         return np.empty((0, 8))
     g = shapely.from_wkb(np.array([r[0] for r in rows], dtype=object))
@@ -359,6 +378,17 @@ def _world_parts(con: sqlite3.Connection, part) -> dict:
         part("houseSize", h[:, 3:6], "u1")
         part("houseHigh", h[:, 6], "u2")
         part("houseStyle", h[:, 7], "u1")
+    t = towers(con)
+    if t:
+        part("towerAt", [v[:2] for v in t], "i2")
+        part("towerHigh", [v[2:5] for v in t], "i2")
+        part("towerLook", [v[5:7] for v in t], "u2")
+        part("towerSize", [len(v[7]) for v in t], "u2")
+        part("tower", np.concatenate([v[7] for v in t]), "i2")
+    if fit.exists():
+        from . import areas, boundary, protected, structures
+        things, head["structures"] = structures.load(areas.to_metres(boundary.national()), protected.areas(), g.at, water=lambda e, n: not g.land[int((n - ground.N0) / ground.CELL), int((e - ground.E0) / ground.CELL)])
+        part("thing", things * [1, 1, 10, 10, 10, 1], "i2")
     r = rides(con)
     if r:
         lines = thin([d.pop("p") for d in r], 0.35)
