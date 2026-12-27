@@ -1,0 +1,28 @@
+{
+  "name": "sg-sim-mako",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "check": "tsc --noEmit",
+    "test": "vitest run",
+    "build": "tsc --noEmit && vite build",
+    "play": "tsc --noEmit && vite build -c vite.config.play.ts",
+    "day": "node tests/play/day.mjs dist-play/play.html"
+  },
+  "dependencies": {
+    "three": "0.188.0",
+    "earcut": "3.3.0"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "^22.20.8",
+    "@types/three": "0.188.0",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vite-plugin-singlefile": "2.3.4",
+    "vitest": "5.1.2",
+    "@types/earcut": "3.0.0"
+  }
+}

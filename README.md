@@ -1,0 +1,61 @@
+# SimSG: a life in Singapore
+
+Walk every street of Singapore, ride the MRT and the buses, use a working phone, earn and spend money, and get to know the neighbours. It runs in a web browser. There is nothing to install.
+
+## Play it on this computer
+
+1. On the GitHub page, press the green **Code** button, then **Download ZIP** (about 130 MB).
+2. **Unzip it completely.** In Windows: right-click the file, then *Extract All*.
+3. Double-click **`index.html`**.
+
+Keep the folders `map_tiles`, `city_data` and `people` beside `index.html`: the city and its people are in there.
+
+**You need** a current version of Chrome, Edge or Firefox, with 8 GB of memory. Any laptop from about 2018 can run it on Low. A graphics card gives you longer views and more people. The game picks a level by itself, and you can change it in Settings.
+
+### Or play it from a link
+
+In this repository: **Settings → Pages → Branch: `main`, folder `/ (root)` → Save**. After a few minutes the game is at `https://saifami5678.github.io/SimSG/`.
+
+## Keys
+
+| Key | What it does | Key | What it does |
+|---|---|---|---|
+| **W A S D** | Walk, drive | **P** | Phone |
+| **Mouse** (click the picture first) | Look around | **M** | Map |
+| **E** | Use, enter, board, talk | **V** | First or third person |
+| **Q** | Next choice, when there are several | **K** | Skip to your stop |
+| **Shift** | Run | **C** | Sit or stand up |
+| **T** (hold) | Let time run | **H** | Bus bell, horn |
+| **F** | Get in or out of a car | **Esc** | Menu, save |
+
+Gamepads and touch screens work too. All keys can be changed.
+
+## Your first day
+
+1. You wake up in a room in Bishan. Walk to the door and press **E**.
+2. Have breakfast at a shop near the block.
+3. Open the phone (**P**), then **Maps**. Look for *Raffles Place* and press **Start**. Blue arrows on the ground show the way.
+4. At the station: **tap in**, take the **escalator** for your line, wait, board. Press **K** to skip to your stop, then get off and **tap out**.
+5. Go into an office tower and work your shift. You are paid on the last day of the month.
+
+The game saves by itself every five minutes and when you sleep. To move a life to another computer: **Esc → Save game → Export save file**.
+
+## What is in this folder
+
+| | |
+|---|---|
+| `index.html` | The game |
+| `map.html` | The map alone: fly over the island and look for any street |
+| `map_tiles/`, `city_data/`, `people/` | The city, its traffic network, and 27 people |
+| `docs/` | The plan in three parts, with a tick for each thing that is done |
+| `reports/` | What was checked, and what did not pass |
+| `game/`, `pipeline/`, `tools/` | The source code. `cd game && npm install && npm run play` builds the game |
+
+## What is real and what is not
+
+- **Real:** streets, buildings, tracks, stations, exits, bus stops, bus routes, station names, fares from 26 December 2026, public holidays, sunrise and sunset.
+- **Made up:** shops, brands, food prices, people, friends and phone apps.
+- **Estimated:** how often each train and bus comes. The real timetable needs a free key from LTA DataMall.
+- Buildings have the right place, size and height, but their fronts are drawn by rule. They do not copy the real ones.
+
+Map © OpenStreetMap contributors. Contains information from LTA DataMall and data.gov.sg. All sources: [LICENCES.md](LICENCES.md). This is an independent project, and no agency or company endorses it.

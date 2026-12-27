@@ -1,0 +1,9 @@
+node_modules/
+dist/
+dist-play/
+data/raw/
+data/work/
+data/out/
+__pycache__/
+.pytest_cache/
+.env

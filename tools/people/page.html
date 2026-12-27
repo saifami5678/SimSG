@@ -1,0 +1,6 @@
+<!doctype html><script type="importmap">{"imports":{"three":"./three/build/three.module.js","three/addons/":"./three/examples/jsm/"}}</script>
+<script type="module">
+import * as T from 'three'; import {FBXLoader} from 'three/addons/loaders/FBXLoader.js'; window.T=T;
+const m=new T.LoadingManager(); m.setURLModifier(u=>/\.(tga|png|jpg|bmp|dds|psd|tif)$/i.test(u)?'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==':u);
+window.load=n=>new FBXLoader(m).loadAsync('src/'+n); window.ready=1;
+</script>

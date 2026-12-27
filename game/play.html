@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>SimSG: a life in Singapore</title>
+<meta name="description" content="Live a day in Singapore: walk every street, ride the MRT and the buses on time, use a working phone, earn and spend money, and get to know the neighbours.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M4 28V6h13v22M17 14h11v14' fill='%23f3e7cf' stroke='%23123' stroke-width='2'/%3E%3Cpath d='M8 11h2M12 11h2M8 16h2M12 16h2M8 21h2M12 21h2M21 19h3M21 23h3' stroke='%23c4431c' stroke-width='2.4'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="/src/play/play.css">
+</head>
+<body class="title">
+<canvas id="view" tabindex="0" aria-label="The city. Use the keys, a gamepad or the buttons on the screen to move."></canvas>
+
+<div id="hud" hidden>
+  <header>
+    <b id="clock"></b><span id="date"></span><span id="place"></span>
+  </header>
+  <aside>
+    <b id="cash"></b><span id="card"></span>
+    <div id="needs" aria-label="How you feel">
+      <i id="need-food" title="Food"></i><i id="need-drink" title="Water"></i><i id="need-energy" title="Sleep"></i><i id="need-clean" title="Freshness"></i><i id="need-mood" title="Mood"></i><i id="need-health" title="Health"></i>
+    </div>
+  </aside>
+  <div id="guide" hidden><b id="guide-text"></b><span id="guide-sub"></span></div>
+  <div id="speed" hidden></div>
+  <div id="prompt" role="status" hidden></div>
+  <div id="captions" role="log" aria-live="polite"></div>
+  <div id="touch">
+    <div class="stick"><div class="knob"></div></div>
+    <div class="pads">
+      <button data-act="use" class="use" aria-label="Use, board, talk">Use</button><button data-act="run" aria-label="Run">Run</button><button data-act="sit" aria-label="Sit or stand">Sit</button><button data-act="skip" aria-label="Skip to your stop">Skip</button><button data-act="horn" aria-label="Horn or bell">Bell</button><button data-act="enter" aria-label="Get in or out of a car">Car</button>
+    </div>
+    <div class="top"><button data-act="phone">Phone</button><button data-act="camera">View</button><button data-act="hurry" aria-label="Hold to let time run">Time</button><button data-act="menu">Menu</button></div>
+  </div>
+</div>
+<div id="toast" role="status" aria-live="polite"></div>
+<div id="phone" hidden></div>
+<div id="layer"></div>
+<main id="menu"></main>
+<div id="fade" class="on">Loading the city…</div>
+<script type="module" src="/src/play/main.ts"></script>
+</body>
+</html>

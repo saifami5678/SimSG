@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SG Sim Mako: map viewer</title>
+<meta name="claude:search" content="A 3D map of the whole of Singapore with every street, building, footpath and railway track. Fly around, search streets, HDB blocks, stations and bus stops, and ride along any MRT line or bus route. A city map viewer and the base of a life simulation game.">
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="3D map of Singapore. Drag to move, scroll to zoom, right-drag to turn."></canvas>
+<div id="labels" aria-hidden="true"></div>
+
+<section id="find">
+  <h1>SG Sim Mako</h1>
+  <p class="sub">Map viewer</p>
+  <label for="q">Find a street, station, block, bus stop or service</label>
+  <input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="Jln Bt Merah, Blk 110 Bishan, 53009">
+  <ul id="results" role="listbox" aria-label="Search results"></ul>
+</section>
+
+<section id="card" hidden>
+  <button id="close" type="button" aria-label="Close">×</button>
+  <h2 id="card-name"></h2>
+  <p id="card-sub"></p>
+  <div id="card-body"></div>
+</section>
+
+<nav id="places" aria-label="Go to">
+  <button type="button" data-go="island">Whole island</button>
+  <button type="button" data-go="bishan">Bishan</button>
+  <button type="button" data-go="orchard">Orchard</button>
+  <button type="button" data-go="marina">Marina Bay</button>
+  <button type="button" data-go="top">From above</button>
+</nav>
+
+<details id="state" open>
+  <summary>What is on the map</summary>
+  <ul id="layers"></ul>
+  <div id="detail" class="chips" role="group" aria-label="Detail"></div>
+  <p id="explain"></p>
+  <p id="speed"></p>
+</details>
+
+<section id="ride" hidden>
+  <h2 id="ride-name"></h2>
+  <p id="ride-where"></p>
+  <label>Speed <input id="ride-speed" type="range" min="10" max="400" value="70"></label>
+  <div class="chips"><button id="ride-pause" type="button">Pause</button><button id="ride-stop" type="button">Get off</button></div>
+</section>
+<p id="near" hidden>The close-up tiles were not found. Keep the folder <b>map_tiles</b> next to this file.</p>
+
+<footer><span id="credit">Bus data © Land Transport Authority, via LTA DataMall</span> <button id="open-credits" type="button">Credits</button></footer>
+<dialog id="credits" aria-labelledby="credits-title">
+  <h2 id="credits-title">Map data credits</h2>
+  <p>SG Sim Mako is an independent project. It is not endorsed by any agency or organisation below.</p>
+  <ul id="credit-list"></ul>
+  <form method="dialog"><button>Close</button></form>
+</dialog>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

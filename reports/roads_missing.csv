@@ -1,0 +1,514 @@
+﻿road,metres,lat,lon,result,reason
+RHU CROSS,969.4,1.289381,103.871613,left out,a construction site today
+.,780.3,1.420511,103.747412,left out,a building stands there today
+MANDAI ROAD,732.6,1.410903,103.752402,left out,a construction site today
+.,713.4,1.37109,103.903821,left out,a construction site today
+AVIATION PARK ROAD,649.6,1.366047,104.013222,left out,a construction site today
+.,617.9,1.328217,103.740339,left out,a construction site today
+JALAN PAPAN,587.0,1.317481,103.725865,left out,a building stands there today
+.,551.3,1.330489,103.737502,left out,a construction site today
+.,548.2,1.446559,103.788161,left out,a construction site today
+.,511.7,1.30199,103.810167,left out,a building stands there today
+AVIATION PARK ROAD,491.6,1.368043,104.008494,left out,a construction site today
+.,440.1,1.383838,103.988732,left out,"inside a protected place, so it is not shown"
+.,400.2,1.428074,103.748584,left out,a building stands there today
+SUNGEI KADUT DRIVE,360.5,1.419381,103.74355,left out,a building stands there today
+.,358.6,1.334582,103.796702,left out,a building stands there today
+.,351.3,1.331293,103.735328,left out,a construction site today
+.,332.8,1.34087,103.794238,left out,a building stands there today
+.,328.0,1.409975,103.749233,left out,a construction site today
+.,327.8,1.328896,103.73898,left out,a construction site today
+PATERSON RISE,322.7,1.301016,103.832352,left out,a building stands there today
+.,320.1,1.377007,103.986789,left out,"inside a protected place, so it is not shown"
+BRICKLAND CRESCENT,310.8,1.371178,103.739344,left out,a construction site today
+WOODLANDS SECTOR 1,298.4,1.455735,103.806848,left out,"inside a protected place, so it is not shown"
+KIM CHUAN ROAD,290.6,1.346457,103.893491,left out,a building stands there today
+.,290.1,1.431735,103.748463,left out,a building stands there today
+.,287.1,1.446754,103.788105,left out,a construction site today
+.,279.3,1.445664,103.788654,left out,a construction site today
+.,278.1,1.329583,103.735885,left out,a construction site today
+WOODLANDS SECTOR 1,271.7,1.457039,103.809057,left out,"inside a protected place, so it is not shown"
+.,269.2,1.308419,103.874497,left out,a building stands there today
+.,267.7,1.425658,103.747588,left out,a building stands there today
+.,265.5,1.303838,103.794356,left out,a construction site today
+SUNGEI KADUT STREET 1,260.9,1.426673,103.749955,left out,a building stands there today
+.,249.2,1.450191,103.787964,left out,a building stands there today
+.,248.1,1.293931,103.790602,left out,a building stands there today
+YISHUN AVENUE 10,214.9,1.419997,103.850815,left out,a building stands there today
+SUNGEI KADUT DRIVE,210.3,1.43226,103.747217,left out,a building stands there today
+ANTHONY ROAD,191.9,1.311286,103.840625,left out,a building stands there today
+.,180.3,1.383263,103.8778,left out,a building stands there today
+.,180.2,1.421425,103.747789,left out,a construction site today
+.,171.9,1.311541,103.848548,left out,a construction site today
+CENTRAL LANE 1,170.1,1.277663,103.85729,left out,a construction site today
+SERVICE ROAD,163.6,1.308685,103.856184,left out,a building stands there today
+.,161.2,1.303026,103.795861,left out,a construction site today
+.,160.1,1.422184,103.751491,left out,a building stands there today
+.,159.5,1.38506,103.879567,left out,a building stands there today
+KRANJI LOOP,157.7,1.434357,103.755909,left out,a building stands there today
+CHOA CHU KANG DRIVE,150.3,1.405426,103.749846,left out,a building stands there today
+.,150.0,1.387177,103.988903,left out,"inside a protected place, so it is not shown"
+YISHUN STREET 53,149.1,1.41986,103.849322,left out,a construction site today
+.,149.0,1.309152,103.848995,left out,a building stands there today
+TOA PAYOH WEST,148.0,1.334216,103.838304,left out,a construction site today
+.,140.1,1.42066,103.744089,left out,a building stands there today
+LORONG 1 TOA PAYOH,133.1,1.331849,103.841961,left out,a building stands there today
+KAMPONG BUGIS,130.1,1.308692,103.86626,left out,a building stands there today
+.,121.2,1.422562,103.853063,left out,a construction site today
+GAMBAS AVENUE,120.8,1.434028,103.825853,left out,"inside a protected place, so it is not shown"
+.,119.6,1.339176,103.838058,left out,a construction site today
+WHITLEY ROAD,119.6,1.325978,103.827176,left out,a building stands there today
+.,118.7,1.320369,103.717082,left out,"inside a protected place, so it is not shown"
+JALAN BUROH,116.1,1.311976,103.714642,left out,a building stands there today
+PASIR RIS CENTRAL STREET 3,112.1,1.373733,103.950696,left out,a construction site today
+SUNGEI KADUT LANE,111.3,1.410179,103.748693,left out,a construction site today
+.,110.6,1.294217,103.790174,left out,a building stands there today
+JURONG GATEWAY LOOP,110.2,1.336159,103.740553,left out,a construction site today
+.,110.0,1.322695,103.851401,left out,a building stands there today
+SERVICE ROAD,106.6,1.310817,103.853739,left out,a building stands there today
+.,105.6,1.312336,103.926279,left out,a construction site today
+.,102.5,1.309458,103.772832,left out,a construction site today
+.,102.0,1.285634,103.814467,left out,a building stands there today
+SIN MING AVENUE,101.1,1.363604,103.835511,left out,a construction site today
+MARINA VIEW,100.9,1.276677,103.850505,left out,a construction site today
+PATERSON RISE,100.8,1.301951,103.830135,left out,a building stands there today
+.,99.9,1.335947,103.795814,left out,a building stands there today
+.,99.5,1.297336,103.786994,left out,a building stands there today
+BEDOK INDUSTRIAL PARK C,98.9,1.337284,103.915613,left out,a construction site today
+SERVICE ROAD,96.0,1.306571,103.856461,left out,a building stands there today
+.,95.4,1.297523,103.859762,left out,a construction site today
+.,91.5,1.294377,103.789059,left out,a building stands there today
+BOON LAY AVENUE,90.8,1.35059,103.71386,left out,a construction site today
+JALAN BUROH,90.3,1.311004,103.713959,left out,"inside a protected place, so it is not shown"
+.,90.1,1.421839,103.749863,left out,a construction site today
+OLD TERMINAL LANE,89.8,1.307607,103.872391,left out,a building stands there today
+.,89.7,1.3088,103.874634,left out,a building stands there today
+REPUBLIC BOULEVARD,88.5,1.297097,103.861555,left out,a construction site today
+EUNOS AVENUE 6,82.9,1.322902,103.901368,left out,a construction site today
+SERVICE ROAD,82.2,1.294146,103.842551,left out,a building stands there today
+BAYFRONT LANE 2,82.0,1.280138,103.858362,left out,a building stands there today
+LORONG 1 TOA PAYOH,81.1,1.331365,103.842702,left out,a building stands there today
+SUNGEI KADUT STREET 1,80.3,1.432126,103.750192,left out,a building stands there today
+.,80.3,1.390059,103.853348,left out,a building stands there today
+WHITLEY ROAD,79.4,1.32697,103.841193,left out,a construction site today
+SERVICE ROAD,79.2,1.322159,103.914078,left out,a building stands there today
+.,79.2,1.332637,103.841416,left out,a building stands there today
+SERVICE ROAD,77.0,1.295497,103.839736,left out,a building stands there today
+SERVICE ROAD,76.2,1.314592,103.906518,left out,a building stands there today
+SERVICE ROAD,76.1,1.313561,103.888062,left out,a building stands there today
+SERVICE ROAD,72.7,1.315481,103.853898,left out,a building stands there today
+.,71.4,1.286459,103.814214,left out,a building stands there today
+.,70.7,1.330943,103.738441,left out,a building stands there today
+SUNGEI KADUT STREET 1,70.3,1.428796,103.749747,left out,a building stands there today
+.,70.2,1.299528,103.807527,left out,a building stands there today
+TANAH MERAH COAST ROAD,70.0,1.322412,103.975929,left out,a construction site today
+.,70.0,1.425792,103.7483,left out,a building stands there today
+CAMDEN PARK,69.9,1.330406,103.816389,left out,a building stands there today
+.,69.5,1.307803,103.847956,left out,a building stands there today
+.,69.4,1.342818,103.894621,left out,a construction site today
+SERVICE ROAD,69.0,1.293056,103.850226,left out,a building stands there today
+KRANJI LOOP,69.0,1.434071,103.757783,left out,a building stands there today
+MORRISON LANE,67.6,1.291756,103.839537,left out,a building stands there today
+.,60.6,1.330505,103.739077,left out,a building stands there today
+SUNGEI KADUT STREET 1,60.2,1.431094,103.749849,left out,a building stands there today
+KRANJI CRESCENT,60.1,1.433176,103.7472,left out,a building stands there today
+.,60.1,1.273312,103.846672,left out,a building stands there today
+DEFU SOUTH STREET 2,59.8,1.343078,103.894691,left out,a construction site today
+KALLANG PAYA LEBAR EXPRESSWAY,59.7,1.356808,103.901571,left out,a building stands there today
+.,59.5,1.295397,103.789272,left out,a building stands there today
+OLD CHOA CHU KANG ROAD,59.1,1.37238,103.682929,left out,"inside a protected place, so it is not shown"
+.,57.5,1.30996,103.874027,left out,a construction site today
+SERVICE ROAD,56.6,1.300114,103.85482,left out,a building stands there today
+.,53.8,1.298745,103.839565,left out,a building stands there today
+SERVICE ROAD,53.0,1.316059,103.88414,left out,a building stands there today
+SERVICE ROAD,50.8,1.30879,103.876557,left out,a building stands there today
+JALAN BUROH,50.2,1.312274,103.713963,left out,"inside a protected place, so it is not shown"
+BAYSHORE DRIVE,49.9,1.316716,103.952255,left out,a construction site today
+LORONG 3 GEYLANG,49.2,1.317256,103.873342,left out,a construction site today
+.,48.9,1.281287,103.861094,left out,a building stands there today
+SERVICE ROAD,48.4,1.305355,103.903416,left out,a building stands there today
+HALIFAX ROAD,41.4,1.312441,103.845383,left out,a construction site today
+EAST COAST TERRACE,40.6,1.310205,103.921464,left out,a building stands there today
+SERVICE ROAD,40.4,1.293488,103.841138,left out,a building stands there today
+SERVICE ROAD,40.4,1.311982,103.884368,left out,a building stands there today
+SERVICE ROAD,40.2,1.308533,103.857129,left out,a building stands there today
+KRANJI CRESCENT,40.1,1.433248,103.747736,left out,a building stands there today
+SERVICE ROAD,38.3,1.327842,103.86769,left out,a building stands there today
+SERVICE ROAD,37.5,1.322347,103.863384,left out,a building stands there today
+.,33.5,1.304229,103.854009,left out,a building stands there today
+SERVICE ROAD,33.4,1.312617,103.888401,left out,a building stands there today
+SERVICE ROAD,32.1,1.317493,103.852043,left out,a building stands there today
+SERVICE ROAD,31.9,1.306082,103.848472,left out,a building stands there today
+.,30.3,1.421904,103.85237,left out,a construction site today
+.,30.1,1.357618,103.720824,left out,a construction site today
+LAGUNA GOLF GREEN,30.1,1.32371,103.961699,left out,a construction site today
+ENG KONG PLACE,30.0,1.335768,103.766535,left out,a building stands there today
+SUNGEI KADUT DRIVE,30.0,1.4301,103.747416,left out,a building stands there today
+.,28.4,1.30647,103.853213,left out,a building stands there today
+SERVICE ROAD,25.6,1.306156,103.856268,left out,a building stands there today
+SERVICE ROAD,18.2,1.30709,103.846932,left out,a building stands there today
+NIL,1862.1,1.262694,103.634255,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,1676.0,1.293316,103.87785,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,1410.5,1.368892,103.983594,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,1370.4,1.346953,103.974068,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERANGOON RIVER ROAD,1198.8,1.37352,103.906553,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,1087.6,1.405326,103.91799,added to the map,"missing from OpenStreetMap, added from LTA's file"
+YISHUN AVENUE 8,1008.0,1.424926,103.860887,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,990.3,1.358097,103.979192,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,831.8,1.364107,103.702969,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BRICKLAND RISE,829.1,1.364995,103.742285,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,741.6,1.360301,103.697186,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TUAS SOUTH AVENUE 16,698.0,1.265086,103.63197,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,589.3,1.339036,103.796652,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TUAS SOUTH AVENUE 9,579.8,1.265316,103.635122,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,574.4,1.265316,103.637341,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,568.2,1.265271,103.639518,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PUNGGOL NORTH AVENUE,550.0,1.414735,103.917214,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,545.7,1.265176,103.641303,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PUNGGOL NORTH AVENUE,510.0,1.410411,103.919998,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,500.5,1.44711,103.789363,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TUAS SOUTH COAST ROAD,469.8,1.278674,103.61753,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KAMPONG BUGIS,454.8,1.307976,103.868413,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,429.6,1.45941,103.839624,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,379.4,1.453045,103.786988,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,377.7,1.266791,103.633433,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,375.6,1.358189,103.696461,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,334.0,1.405343,103.744,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,330.9,1.434294,103.753715,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,327.5,1.345842,103.728252,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,321.2,1.408771,103.913059,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MANDAI QUARRY ROAD,320.4,1.403383,103.761424,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PUNGGOL NORTH AVENUE,320.0,1.408171,103.923314,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PATERSON STREET,315.5,1.301089,103.831882,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,309.2,1.415746,103.749763,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,299.0,1.32693,103.74345,added to the map,"missing from OpenStreetMap, added from LTA's file"
+DE SOUZA AVENUE,295.2,1.346814,103.769098,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,291.4,1.454125,103.787903,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,289.7,1.456643,103.837681,added to the map,"missing from OpenStreetMap, added from LTA's file"
+ANG MO KIO INDUSTRIAL PARK 2,287.4,1.376243,103.862009,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN GEMALA,284.8,1.417071,103.702518,added to the map,"missing from OpenStreetMap, added from LTA's file"
+DOVER DRIVE,280.9,1.299314,103.78309,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TUAS SOUTH STREET 11,278.3,1.263933,103.630613,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,270.4,1.26389,103.62518,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,269.7,1.263887,103.627384,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,268.3,1.348536,103.728258,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,267.6,1.263889,103.633137,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BUKIT TIMAH EXPRESSWAY,265.2,1.37364,103.778899,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KALLANG PAYA LEBAR EXPRESSWAY,261.8,1.382181,103.916164,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PUNGGOL NORTH AVENUE,259.9,1.398176,103.923876,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MONTREAL DRIVE,259.0,1.452488,103.827001,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,255.5,1.449234,103.774261,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,251.9,1.373756,103.978519,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PAN ISLAND EXPRESSWAY,250.3,1.353344,103.728616,added to the map,"missing from OpenStreetMap, added from LTA's file"
+HALUS LINK,250.0,1.383829,103.917692,added to the map,"missing from OpenStreetMap, added from LTA's file"
+NEO TIEW ROAD,249.8,1.418778,103.715008,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PASIR RIS DRIVE 10,241.6,1.384052,103.941306,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SUNGEI KADUT DRIVE,240.3,1.436396,103.74497,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,240.3,1.454278,103.837002,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TUAS SOUTH AVENUE 7,239.5,1.263763,103.62875,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,237.7,1.447367,103.776149,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,237.6,1.430424,103.748661,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN GEMALA,235.9,1.419603,103.704775,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,235.2,1.346791,103.739571,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,234.1,1.322839,104.018652,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN GEMALA,233.4,1.417605,103.704063,added to the map,"missing from OpenStreetMap, added from LTA's file"
+NEO TIEW ROAD,229.4,1.42579,103.719909,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN PENJARA,221.1,1.299497,103.808943,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,220.9,1.327214,103.784901,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KRANJI EXPRESSWAY,220.3,1.364091,103.706529,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CHANGI BUSINESS PARK CRESCENT,220.2,1.338774,103.969517,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,218.9,1.448892,103.787464,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LORONG 1 TOA PAYOH,214.0,1.331806,103.84082,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KRANJI CLOSE,210.1,1.426661,103.753872,added to the map,"missing from OpenStreetMap, added from LTA's file"
+WHAMPOA NORTH,208.0,1.325379,103.867172,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,207.2,1.281992,103.839552,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,201.6,1.449638,103.78997,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CENTRAL LANE 1,195.6,1.278548,103.855902,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,188.5,1.415686,103.762221,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TANAH MERAH COAST ROAD,180.1,1.324576,103.972663,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SIME PARK DRIVE,179.7,1.339273,103.810405,added to the map,"missing from OpenStreetMap, added from LTA's file"
+DOVER DRIVE,179.1,1.301109,103.78262,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KRANJI LANE,178.8,1.42599,103.755929,added to the map,"missing from OpenStreetMap, added from LTA's file"
+RASOK DRIVE,177.0,1.416843,103.756819,added to the map,"missing from OpenStreetMap, added from LTA's file"
+UNION LANE,175.8,1.275647,103.852137,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,173.3,1.455401,103.834672,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN GALI BATU,171.8,1.391187,103.758295,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,171.2,1.396008,103.870746,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TANJONG RHU ROAD,170.7,1.296397,103.875799,added to the map,"missing from OpenStreetMap, added from LTA's file"
+XILIN AVENUE,170.6,1.325244,103.971255,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TURF CLUB AVENUE,170.5,1.420679,103.770722,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,170.5,1.422878,103.71885,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,170.4,1.345725,103.894015,added to the map,"missing from OpenStreetMap, added from LTA's file"
+NEO TIEW ROAD,169.2,1.418194,103.713237,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CENTRAL LANE 2,169.2,1.275401,103.855829,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LAUREL WOOD AVENUE,167.7,1.326723,103.789206,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TENGAH CENTRAL,166.2,1.37212,103.729809,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SCIENCE PARK DRIVE,165.1,1.28572,103.791336,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,161.4,1.444663,103.7815,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,161.2,1.414713,103.746864,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,156.7,1.40178,103.871711,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BAYFRONT LANE 2,153.2,1.280657,103.857452,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,151.2,1.433695,103.759532,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SPOTTISWOODE PARK ROAD,150.9,1.275327,103.838047,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KALLANG AVENUE,150.8,1.312476,103.867347,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,150.0,1.37963,103.987896,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,148.8,1.424882,103.723025,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BOAT QUAY,145.6,1.289114,103.845704,already on the map,"a walking street or path today, already on the map"
+SELETAR ROAD,142.5,1.379228,103.867484,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,142.4,1.45019,103.789569,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,139.6,1.43925,103.820668,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MONTREAL DRIVE,139.5,1.452211,103.829026,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,138.4,1.32254,103.726221,added to the map,"missing from OpenStreetMap, added from LTA's file"
+DINDING PLACE,136.7,1.416686,103.757342,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,135.8,1.459678,103.842613,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,134.8,1.315249,103.888163,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SIME PARK DRIVE,132.9,1.338239,103.80973,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,131.1,1.433757,103.760978,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TURF CLUB AVENUE,130.4,1.419676,103.769441,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,130.2,1.312083,103.881704,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PAN ISLAND EXPRESSWAY,130.1,1.364183,103.707638,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KRANJI EXPRESSWAY,129.9,1.365072,103.707762,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,129.6,1.282666,103.83825,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JOO YEE ROAD,129.6,1.327539,103.715959,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,128.7,1.334339,103.84055,added to the map,"missing from OpenStreetMap, added from LTA's file"
+VERNON PARK,128.2,1.339615,103.877614,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,122.8,1.402011,103.818146,added to the map,"missing from OpenStreetMap, added from LTA's file"
+RASOK DRIVE,122.8,1.417591,103.757849,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MEDIA CIRCLE,120.0,1.292661,103.796504,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,119.9,1.308362,103.895373,added to the map,"missing from OpenStreetMap, added from LTA's file"
+ANGSANA CRESCENT,119.4,1.273104,103.659772,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CHANGI SOUTH AVENUE 3,119.2,1.340452,103.971735,added to the map,"missing from OpenStreetMap, added from LTA's file"
+WEST COAST VALE,118.2,1.319021,103.754724,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,113.8,1.341503,103.896991,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,112.1,1.304315,103.816193,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,111.0,1.326104,103.847907,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,110.8,1.39862,103.869467,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TAI GIN ROAD,110.7,1.329307,103.846287,added to the map,"missing from OpenStreetMap, added from LTA's file"
+NEO TIEW ROAD,110.2,1.42453,103.719036,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,110.1,1.302007,103.818612,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,109.9,1.454898,103.836736,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN BUROH,109.3,1.31201,103.715176,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,108.7,1.284043,103.786741,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,107.9,1.303733,103.816962,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,103.0,1.322265,103.850554,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,100.9,1.33195,103.737088,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,100.8,1.302081,103.795604,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,100.5,1.289784,103.780535,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,100.4,1.417235,103.850251,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,100.1,1.454443,103.833924,added to the map,"missing from OpenStreetMap, added from LTA's file"
+UNION LANE,100.0,1.277301,103.853196,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,99.8,1.413041,103.750265,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,99.7,1.318258,103.752356,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,99.6,1.303752,103.81975,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,99.1,1.342494,103.895499,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SIME ROAD,98.9,1.337688,103.814462,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,97.9,1.460927,103.840826,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LEWIS ROAD,97.7,1.31832,103.821996,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,95.3,1.327103,103.877477,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,93.2,1.330272,103.877228,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,92.6,1.299642,103.835104,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,92.0,1.288413,103.848032,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,92.0,1.32641,103.876993,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,91.7,1.311081,103.881732,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LORONG AH THIA,91.5,1.377654,103.760668,added to the map,"missing from OpenStreetMap, added from LTA's file"
+HOLLAND PLAIN,91.1,1.327122,103.786633,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,90.9,1.421127,103.851606,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR EXPRESSWAY,90.4,1.398309,103.855562,added to the map,"missing from OpenStreetMap, added from LTA's file"
+YISHUN AVENUE 8,89.8,1.427293,103.855651,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SUNGEI KADUT STREET 2,89.8,1.413991,103.746432,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MARINA COASTAL EXPRESSWAY,89.4,1.295076,103.875439,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,89.0,1.444479,103.770977,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LORONG HANDALAN,88.1,1.397025,103.822975,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PASIR RIS ROAD,88.1,1.384907,103.942001,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,81.8,1.274448,103.853179,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,81.7,1.303497,103.818976,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CUSCADEN WALK,81.6,1.30524,103.829095,already on the map,"a walking street or path today, already on the map"
+SIME PARK HILL,81.1,1.338541,103.81064,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KALLANG PAYA LEBAR EXPRESSWAY,80.6,1.380188,103.914894,added to the map,"missing from OpenStreetMap, added from LTA's file"
+EAST COAST PARKWAY,80.5,1.294108,103.86209,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN BAHTERA,80.1,1.440107,103.702259,added to the map,"missing from OpenStreetMap, added from LTA's file"
+YISHUN AVENUE 1,80.1,1.426451,103.854542,added to the map,"missing from OpenStreetMap, added from LTA's file"
+ANGUS STREET,79.9,1.28864,103.843648,already on the map,"a walking street or path today, already on the map"
+MARGARET DRIVE,79.9,1.301079,103.802727,added to the map,"missing from OpenStreetMap, added from LTA's file"
+ROCHESTER DRIVE,79.5,1.307733,103.789531,added to the map,"missing from OpenStreetMap, added from LTA's file"
+HILLVIEW RISE,79.5,1.364608,103.762601,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,79.3,1.314987,103.880186,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,79.3,1.425821,103.749675,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,79.3,1.342072,103.89686,added to the map,"missing from OpenStreetMap, added from LTA's file"
+FISHER STREET,78.2,1.288833,103.843242,already on the map,"a walking street or path today, already on the map"
+SCIENCE PARK DRIVE,78.1,1.286466,103.790541,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CUMMING STREET,72.9,1.288305,103.843509,already on the map,"a walking street or path today, already on the map"
+.,71.9,1.32933,103.876503,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,71.9,1.31307,103.853169,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,71.0,1.307701,103.894901,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,70.9,1.285122,103.788448,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,70.6,1.331364,103.737953,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KALLANG WAY,70.6,1.32257,103.873923,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,70.5,1.313982,103.890033,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR EXPRESSWAY,70.3,1.398871,103.856086,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TANNERY ROAD,70.2,1.326132,103.878862,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,69.9,1.286037,103.83407,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BAYSHORE ROAD,69.5,1.311161,103.941127,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,69.4,1.315441,103.955548,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,69.0,1.310807,103.881068,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PARRY AVENUE,68.6,1.364734,103.88026,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,68.4,1.314597,103.899076,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,68.3,1.28299,103.840788,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,67.5,1.362712,103.888464,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,67.3,1.309968,103.881132,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,67.3,1.302931,103.793711,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,67.0,1.326211,103.84403,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BOAT QUAY,66.2,1.289497,103.846574,already on the map,"a walking street or path today, already on the map"
+SERVICE ROAD,66.1,1.29838,103.838056,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,62.8,1.322665,103.809136,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,61.5,1.292764,103.788532,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BRIGHT HILL DRIVE,61.0,1.358371,103.832842,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BUKIT TIMAH EXPRESSWAY,61.0,1.374911,103.779048,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.9,1.290881,103.791546,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.8,1.283141,103.787642,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MARINA GROVE,60.5,1.276091,103.868092,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.2,1.320035,103.875575,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.2,1.286222,103.789319,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PAN ISLAND EXPRESSWAY,60.1,1.349022,103.793612,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.1,1.420934,103.74541,added to the map,"missing from OpenStreetMap, added from LTA's file"
+LORONG NAPIRI,60.0,1.372971,103.87937,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,60.0,1.424729,103.747918,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,59.9,1.312829,103.882996,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,59.4,1.314797,103.887532,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,59.2,1.330703,103.790942,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,58.8,1.319611,103.826709,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,58.8,1.312963,103.88818,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,58.7,1.31876,103.909334,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,58.5,1.316375,103.857903,added to the map,"missing from OpenStreetMap, added from LTA's file"
+DINDING PLACE,57.3,1.415976,103.756836,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,56.0,1.304294,103.857997,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,54.3,1.362331,103.888069,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,54.3,1.297696,103.843572,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,54.0,1.365677,103.867794,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,53.9,1.312753,103.87675,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN DINDING,52.8,1.416364,103.756742,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,52.6,1.325419,103.849294,added to the map,"missing from OpenStreetMap, added from LTA's file"
+EUNOS AVENUE 8,52.1,1.32307,103.901715,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,52.1,1.326927,103.845019,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,52.1,1.319516,103.912902,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,52.0,1.408506,103.755727,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,51.9,1.314169,103.889271,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,51.6,1.296828,103.823253,added to the map,"missing from OpenStreetMap, added from LTA's file"
+COMMONWEALTH DRIVE,50.4,1.29674,103.797448,already on the map,"a walking street or path today, already on the map"
+SERVICE ROAD,50.4,1.314059,103.90315,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,50.4,1.275111,103.841518,added to the map,"missing from OpenStreetMap, added from LTA's file"
+WHITLEY ROAD,50.3,1.326894,103.828296,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,50.2,1.328238,103.782267,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,50.2,1.389854,103.852822,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,50.1,1.382121,103.877157,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,50.1,1.273395,103.847421,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,50.0,1.309253,103.854269,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN KEMBANGAN,49.9,1.325444,103.913203,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CLEMENTI AVENUE 4,49.8,1.316892,103.76581,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,49.8,1.340856,103.842756,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CORONATION ROAD,49.7,1.320022,103.804433,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SOUTH BUONA VISTA ROAD,49.7,1.283246,103.787351,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,49.6,1.34967,103.773856,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,49.6,1.313941,103.955278,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,49.6,1.316411,103.955722,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,49.5,1.315456,103.887405,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PRINCE EDWARD ROAD,49.5,1.27369,103.850213,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BEDOK INDUSTRIAL PARK C,49.5,1.33661,103.917934,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,49.2,1.328053,103.878222,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,48.8,1.30934,103.902041,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,48.4,1.303114,103.826541,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,48.3,1.330542,103.877455,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BOAT QUAY,47.9,1.289651,103.847058,already on the map,"a walking street or path today, already on the map"
+.,45.7,1.329629,103.820164,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,44.7,1.298196,103.839031,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,44.4,1.309668,103.894022,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,44.2,1.295377,103.83896,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,42.9,1.307529,103.903341,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,42.1,1.311683,103.842682,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,41.4,1.314145,103.886474,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,41.3,1.318595,103.911738,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.9,1.309309,103.86885,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.9,1.303111,103.818251,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.7,1.451588,103.789114,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.5,1.284012,103.78792,added to the map,"missing from OpenStreetMap, added from LTA's file"
+KALLANG PAYA LEBAR EXPRESSWAY,40.3,1.380877,103.915334,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR WEST ROAD 5,40.2,1.398164,103.861441,added to the map,"missing from OpenStreetMap, added from LTA's file"
+PUNGGOL EAST,40.1,1.388859,103.911785,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CHOA CHU KANG DRIVE,40.1,1.407449,103.749692,added to the map,"missing from OpenStreetMap, added from LTA's file"
+HOSPITAL BOULEVARD,40.1,1.279391,103.83592,already on the map,"a walking street or path today, already on the map"
+.,40.0,1.45463,103.834711,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.0,1.454611,103.835699,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.0,1.35755,104.021257,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TANJONG RHU LANE,40.0,1.296495,103.875638,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,40.0,1.270564,103.804486,added to the map,"missing from OpenStreetMap, added from LTA's file"
+YISHUN AVENUE 8,39.9,1.427015,103.856264,added to the map,"missing from OpenStreetMap, added from LTA's file"
+EAST COAST PARKWAY,39.8,1.292489,103.86164,added to the map,"missing from OpenStreetMap, added from LTA's file"
+NEO TIEW ROAD,39.8,1.423963,103.718666,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CLEMENTI AVENUE 6,39.8,1.314816,103.760235,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR WEST LINK,39.8,1.399965,103.856438,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR WEST ROAD 3,39.7,1.395702,103.864538,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,39.6,1.311027,103.854241,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,39.6,1.428105,103.750984,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,39.6,1.310774,103.881573,added to the map,"missing from OpenStreetMap, added from LTA's file"
+HAMPSHIRE ROAD,39.6,1.310817,103.848356,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,39.6,1.31715,103.895185,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,39.5,1.329461,103.700191,added to the map,"missing from OpenStreetMap, added from LTA's file"
+TOA PAYOH EAST,39.5,1.334145,103.862065,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,39.5,1.309897,103.854862,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,39.3,1.32858,103.877566,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,38.8,1.318371,103.800615,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,38.7,1.303416,103.827216,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SWETTENHAM ROAD,38.7,1.299906,103.807503,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,38.7,1.311964,103.900946,added to the map,"missing from OpenStreetMap, added from LTA's file"
+WHAMPOA DRIVE,38.2,1.322483,103.853123,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,38.2,1.310338,103.861869,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BIDEFORD ROAD,37.7,1.302624,103.836552,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,34.2,1.315587,103.883605,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,33.7,1.325946,103.849782,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,33.7,1.317097,103.904323,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,33.4,1.31466,103.856827,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MANDAI ESTATE,31.7,1.405184,103.756829,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JOO CHIAT PLACE,31.4,1.314685,103.909184,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,31.4,1.312464,103.876201,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,31.1,1.310112,103.881137,already on the map,"a walking street or path today, already on the map"
+PRINSEP STREET,31.0,1.299918,103.849732,already on the map,"a walking street or path today, already on the map"
+SERVICE ROAD,31.0,1.299886,103.87592,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.9,1.320801,103.919717,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,30.9,1.313739,103.898937,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.9,1.322162,103.849868,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MARTIA ROAD,30.8,1.306713,103.91022,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,30.6,1.317619,103.852123,added to the map,"missing from OpenStreetMap, added from LTA's file"
+REDHILL CLOSE,30.5,1.28498,103.818027,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.5,1.446934,103.770919,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SIGLAP LINK,30.4,1.307527,103.929089,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN TOA PAYOH,30.3,1.329922,103.846119,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SUNSET LANE,30.3,1.321836,103.769587,added to the map,"missing from OpenStreetMap, added from LTA's file"
+UPPER BUKIT TIMAH ROAD,30.3,1.344478,103.775094,added to the map,"missing from OpenStreetMap, added from LTA's file"
+STADIUM ROAD,30.3,1.30633,103.871383,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.3,1.301791,103.794797,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,30.2,1.311436,103.855562,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SIMS AVENUE,30.1,1.310067,103.868962,added to the map,"missing from OpenStreetMap, added from LTA's file"
+COMMONWEALTH DRIVE,30.1,1.29649,103.797471,already on the map,"a walking street or path today, already on the map"
+SUNGEI KADUT STREET 2,30.1,1.411762,103.745971,added to the map,"missing from OpenStreetMap, added from LTA's file"
+GLASGOW ROAD,30.1,1.364055,103.881242,already on the map,"a walking street or path today, already on the map"
+HAVELOCK ROAD,30.1,1.288101,103.835178,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,30.1,1.314571,103.878203,added to the map,"missing from OpenStreetMap, added from LTA's file"
+CHOA CHU KANG DRIVE,30.1,1.406869,103.749793,already on the map,"a walking street or path today, already on the map"
+.,30.1,1.384468,103.878951,added to the map,"missing from OpenStreetMap, added from LTA's file"
+FOREST DRIVE,30.1,1.375827,103.729491,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.0,1.45464,103.835115,already on the map,"a walking street or path today, already on the map"
+PAN ISLAND EXPRESSWAY,30.0,1.36288,103.708452,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SELETAR EXPRESSWAY,30.0,1.398194,103.856057,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JALAN GALI BATU,30.0,1.394896,103.753992,added to the map,"missing from OpenStreetMap, added from LTA's file"
+.,30.0,1.340375,103.839119,added to the map,"missing from OpenStreetMap, added from LTA's file"
+ANG MO KIO INDUSTRIAL PARK 2,30.0,1.374881,103.86246,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,27.9,1.3065,103.904899,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MERRYN ROAD,26.8,1.327034,103.824827,added to the map,"missing from OpenStreetMap, added from LTA's file"
+JOAN ROAD,26.4,1.340025,103.835389,added to the map,"missing from OpenStreetMap, added from LTA's file"
+MOUNT ROSIE ROAD,25.1,1.321992,103.833627,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,23.1,1.308521,103.851773,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,22.8,1.314251,103.885816,added to the map,"missing from OpenStreetMap, added from LTA's file"
+FLORENCE CLOSE,20.6,1.362182,103.886367,added to the map,"missing from OpenStreetMap, added from LTA's file"
+SERVICE ROAD,20.5,1.314484,103.897634,added to the map,"missing from OpenStreetMap, added from LTA's file"
+BINCHANG RISE,19.4,1.351008,103.847162,added to the map,"missing from OpenStreetMap, added from LTA's file"
+(short bits under 30 m each),3170.2,,,left out,the two maps draw the same junction slightly differently

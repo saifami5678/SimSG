@@ -1,0 +1,15 @@
+/** English and Japanese texts of the screen. Signs in the city stay as they are in real life. */
+const JA: Record<string, string> = {
+  'New life': '新しい人生', Continue: 'つづける', Settings: '設定', Controls: '操作', 'Load a save': 'セーブを読み込む', 'Import a save file': 'セーブファイルを読み込む', Credits: 'クレジット', Close: '閉じる', Back: '戻る', Start: 'はじめる', Name: '名前', 'Choose a life': '暮らしを選ぶ', 'Choose how you look': '見た目を選ぶ', Next: '次へ', Previous: '前へ', Resume: '再開', Save: 'セーブ', 'Save game': 'セーブする', 'Export save file': 'セーブを書き出す', 'Quit to title': 'タイトルへ戻る',
+  Language: '言語', 'Text size': '文字の大きさ', 'Picture quality': '画質', Sound: '音', 'All sound': '全体の音量', City: '街の音', Voices: '声', Music: '音楽', 'Look speed': '視点の速さ', 'Invert up and down': '上下を反転', 'Reduce motion': '動きを減らす', 'Colour-blind friendly colours': '色覚サポート', 'Needs (hunger, thirst, sleep)': '空腹・のどの渇き・眠気', On: 'オン', Off: 'オフ', Subtitles: '字幕', 'One-hand mode': '片手モード',
+  Phone: 'スマホ', Maps: '地図', Transport: '交通', Bank: '銀行', Messages: 'メッセージ', Camera: 'カメラ', Photos: '写真', Rides: '配車', Food: 'フード', Jobs: '仕事', Homes: '住まい', Shop: '買い物', Weather: '天気', News: 'ニュース', Calendar: 'カレンダー', Notes: 'メモ', Clock: '時計', Health: '健康', Card: 'カード',
+  Leave: '出る', 'Go out': '外へ出る', Sleep: '寝る', Cook: '料理する', 'Take a shower': 'シャワーを浴びる', 'Change clothes': '着替える', 'Use the computer': 'パソコンを使う', 'Tap in': '改札に入る', 'Tap out': '改札を出る', 'Top up your card': 'カードにチャージ', 'Buy something': '買い物をする', 'Start work': '仕事を始める', 'Take the lift': 'エレベーターに乗る', 'Get off': '降りる', 'Sit down': '座る', 'Stand up': '立つ', 'Press the bell': '降車ボタンを押す', Toilets: 'トイレ', 'Cash machine': 'ATM', 'Go home': '家に帰る', 'Get in': '乗る', 'Go upstairs': '2階へ', 'Go downstairs': '1階へ',
+  'You are thirsty. A drink costs less at a hawker centre.': 'のどが渇いています。飲み物はホーカーセンターが安いです。', 'You are hungry. Find a hawker centre or cook at home.': 'お腹が空いています。ホーカーセンターで食べるか、家で料理しましょう。', 'You are very tired. Go home and sleep.': 'とても疲れています。家に帰って寝ましょう。', 'You are tired. Rest, or have a kopi.': '疲れています。休むか、コピを飲みましょう。', 'You feel sticky. Take a shower at home.': '汗でべたつきます。家でシャワーを浴びましょう。', 'You feel ill. A clinic can help.': '具合が悪いです。クリニックへ行きましょう。',
+  'Loading the city…': '街を読み込んでいます…', 'Game saved.': 'セーブしました。', 'Walk': '徒歩', Taxi: 'タクシー', Cycle: '自転車', 'Where to?': '行き先は？', 'Leave now': '今すぐ出発', Arrivals: '到着予定', Favourites: 'お気に入り', 'Top up': 'チャージ', Balance: '残高', Send: '送る', Call: '電話', 'Walk forward / accelerate': '前へ・アクセル', 'Walk back / brake': '後ろへ・ブレーキ', Left: '左', Right: '右', Run: '走る', 'Use, board, talk': '使う・乗る・話す', 'First or third person': '視点の切り替え', 'Sit or stand up': '座る・立つ', 'Jump / hand brake': 'ジャンプ・サイドブレーキ', 'Get in or out of a car': '車に乗る・降りる', 'Horn or bell': 'クラクション', 'Skip to your stop': '目的地まで飛ばす', Menu: 'メニュー', Map: '地図', Headlights: 'ライト', 'Hold to let time run': '長押しで時間を進める', 'Take a photo': '写真を撮る', Greet: 'あいさつ',
+};
+export let language: 'en' | 'ja' = 'en';
+export function setLanguage(l: 'en' | 'ja'): void {
+  language = l;
+  document.documentElement.lang = l;
+}
+export const tr = (s: string): string => (language === 'ja' ? (JA[s] ?? s) : s);

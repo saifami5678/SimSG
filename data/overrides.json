@@ -1,0 +1,14 @@
+{
+  "about": "Facts that OpenStreetMap had not caught up with when the map file was downloaded. Each one names its source. Remove an entry once OpenStreetMap agrees.",
+  "stations": {
+    "TE30": {"status": "open", "why": "Bedok South opened on 26 December 2026", "source": "https://www.asiaone.com/singapore/thomson-east-coast-line-stage-five-opening"},
+    "DT37;TE31": {"status": "open", "why": "Sungei Bedok opened on 26 December 2026", "source": "https://www.asiaone.com/singapore/thomson-east-coast-line-stage-five-opening"},
+    "DT36": {"status": "open", "why": "Xilin opened on 26 December 2026", "source": "https://www.asiaone.com/singapore/thomson-east-coast-line-stage-five-opening"},
+    "Woodlands North RTS": {"status": "future", "why": "The RTS Link is now expected to open in February 2027", "source": "https://theindependent.sg/jb-singapore-rts-link-targets-february-opening-as-final-tests-and-safety-checks-remain"},
+    "TE10": {"status": "future", "why": "Mount Pleasant is built, but trains do not stop there yet", "source": "https://en.wikipedia.org/wiki/Mount_Pleasant_MRT_station"},
+    "TE21": {"status": "future", "why": "Marina South is built, but trains do not stop there yet", "source": "https://en.wikipedia.org/wiki/Marina_South_MRT_station"}
+  },
+  "tracks": [
+    {"lines": ["TEL", "DTL"], "box": [103.944, 1.313, 103.972, 1.336], "status": "open", "why": "Bayshore to Sungei Bedok, and Expo to Sungei Bedok, opened on 26 December 2026", "source": "https://www.asiaone.com/singapore/thomson-east-coast-line-stage-five-opening"}
+  ]
+}

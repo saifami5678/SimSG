@@ -1,0 +1,10 @@
+{
+  "jln": "jalan", "lor": "lorong", "bt": "bukit", "tg": "tanjong", "tanjung": "tanjong", "kg": "kampong", "kpg": "kampong", "kampung": "kampong",
+  "pk": "park", "ave": "avenue", "av": "avenue", "rd": "road", "st": "street", "dr": "drive", "cres": "crescent", "cl": "close",
+  "ctrl": "central", "ctr": "centre", "ter": "terminal", "int": "interchange", "stn": "station", "blk": "block", "opp": "opposite",
+  "aft": "after", "bef": "before", "sch": "school", "pr": "primary", "sec": "secondary", "nth": "north", "sth": "south", "upp": "upper",
+  "lk": "link", "wk": "walk", "pl": "place", "gdns": "gardens", "gdn": "garden", "hts": "heights", "est": "estate", "ind": "industrial",
+  "cp": "carpark", "hosp": "hospital", "bldg": "building", "expy": "expressway", "amk": "ang mo kio", "cck": "choa chu kang",
+  "tpy": "toa payoh", "s'goon": "serangoon", "c'wealth": "commonwealth", "mkt": "market", "natl": "national", "lib": "library",
+  "ch": "church", "tp": "temple", "condo": "condominium", "nr": "near", "mt": "mount", "terr": "terrace", "t'son": "thomson"
+}
