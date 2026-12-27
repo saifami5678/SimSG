@@ -1,6 +1,6 @@
 /** The whole island as seen from far away: rolling ground coloured by land use, and simple boxes for the bigger buildings. */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RGBAFormat, ShaderMaterial,
+  BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat, RGBAFormat, ShaderMaterial,
   ShapeUtils, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { MASK_GLSL } from './city';
@@ -39,11 +39,33 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** The roof of a forest: crowns that melt into soft patches with distance. `crown` gives the height (x) and the slope (yz) of the leaves at a place. */
+const CROWN_GLSL = /* glsl */ `
+uniform sampler2D uWood; uniform float uFrom;
+varying vec3 vSpot; varying vec2 vWood;
+float dice(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
+float cloud(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(dice(i), dice(i + vec2(1, 0)), f.x), mix(dice(i + vec2(0, 1)), dice(i + 1.0), f.x), f.y); }
+vec4 crown(vec2 p) {
+  vec2 q = p / 10.5, i = floor(q), f = fract(q);
+  vec4 best = vec4(-1.0);
+  vec2 s = step(0.5, f) * 2.0 - 1.0;
+  for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) {
+    vec2 c = i + vec2(a, b) * s;
+    float w = dice(c);
+    vec2 d = f - (c - i) - 0.5 - (vec2(w, dice(c + 7.7)) - 0.5) * 0.5;
+    float h = 0.55 + 0.45 * dice(c + 3.1) - dot(d, d) * 1.5;
+    if (h > best.x) best = vec4(h, d, w);
+  }
+  return best;
+}`;
+
 export class Far extends Group {
   readonly houses: Group | null = null;
   readonly things: Structures;
   /** More than 1: leave out far towers sooner, for slow computers. */
   thrift = 1;
+  /** Single trees are drawn up to about this far. Beyond, forests get a roof of leaves. */
+  readonly leavesFrom = { value: 500 };
   private readonly z: Float32Array;
   private kinds: { e: number; n: number; cell: number; rows: number; cols: number; list: ArrayLike<number> } | null = null;
   private readonly grid;
@@ -110,6 +132,7 @@ export class Far extends Group {
   private land(file: MapFile, detail: Texture): Group {
     const g = this.grid!;
     const at = (r: number, c: number) => this.z[Math.max(0, Math.min(g.rows - 1, r)) * g.cols + Math.max(0, Math.min(g.cols - 1, c))]!;
+    const cv = file.header.cover!;
     const number = new Int32Array(g.rows * g.cols).fill(-1);
     const [pos, nor, uv]: number[][] = [[], [], []];
     const index = new Map<number, number[]>(); // one list of triangles for each square
@@ -122,7 +145,7 @@ export class Far extends Group {
       const [dx, dn] = [(at(r, c + 1) - at(r, c - 1)) / (2 * g.cell), (at(r + 1, c) - at(r - 1, c)) / (2 * g.cell)];
       const len = Math.hypot(dx, 1, dn);
       nor!.push(-dx / len, 1 / len, dn / len);
-      uv!.push(c / (g.cols - 1), r / (g.rows - 1));
+      uv!.push((c * g.cell) / (cv.cols * cv.cell), (r * g.cell) / (cv.rows * cv.cell));
       return (number[k] = pos!.length / 3 - 1);
     };
     for (let r = 0; r + 1 < g.rows; r++)
@@ -164,6 +187,7 @@ export class Far extends Group {
         .replace('#include <map_fragment>', '#include <map_fragment>\nif (detailed(vPlace) || diffuseColor.a < 0.25) discard;\ndiffuseColor.rgb /= max(diffuseColor.a, 0.01);\ndiffuseColor.a = 1.0;');
     };
     const all = new Group();
+    const leaves = this.leaves(file, position);
     for (const [s, list] of index) {
       const geometry = new BufferGeometry();
       geometry.setAttribute('position', position);
@@ -177,8 +201,72 @@ export class Far extends Group {
       const centre = new Vector3(g.e + (s % 1000) * step * g.cell + half - ORIGIN_E, 0, ORIGIN_N - g.n - Math.floor(s / 1000) * step * g.cell - half);
       this.squares.push({ mesh, ball: new Sphere(centre, half * Math.SQRT2 + 200), high: null });
       all.add(mesh);
+      const roof = leaves?.(list);
+      if (!roof) continue;
+      const top = new BufferGeometry();
+      top.setAttribute('position', position).setAttribute('normal', normal).setIndex(new BufferAttribute(new Uint32Array(roof), 1));
+      const crowns = new Mesh(top, leaves!.material);
+      crowns.frustumCulled = false;
+      this.squares.push({ mesh: crowns, ball: new Sphere(centre, half * Math.SQRT2 + 200), high: null });
+      all.add(crowns);
     }
     return all;
+  }
+
+  /** Seen from far away a forest is not flat grass: a roof of leaves about 14 m above the ground. Gives the triangles of a list that have forest under them. */
+  private leaves(file: MapFile, position: BufferAttribute): (((list: number[]) => number[] | null) & { material: MeshLambertMaterial }) | null {
+    const w = file.header.wood;
+    if (!w) return null;
+    const bits = file.part('wood');
+    const wood = new Uint8Array(w.rows * w.cols);
+    for (let i = 0; i < wood.length; i++) wood[i] = (bits[i >> 3]! >> (7 - (i & 7))) & 1 ? 255 : 0;
+    const map = new DataTexture(wood, w.cols, w.rows, RedFormat);
+    map.minFilter = LinearMipmapLinearFilter;
+    map.magFilter = LinearFilter;
+    map.generateMipmaps = true;
+    map.unpackAlignment = 1;
+    map.needsUpdate = true;
+    const material = new MeshLambertMaterial({ color: 0x63794a });
+    material.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+      s.uniforms.uWood = { value: map };
+      s.uniforms.uFrom = this.leavesFrom;
+      const place = `vec2((position.x + ${ORIGIN_E - w.e}.0) / ${w.cols * w.cell}.0, (${ORIGIN_N - w.n}.0 - position.z) / ${w.rows * w.cell}.0)`;
+      s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform sampler2D uWood; uniform float uFrom; varying vec3 vSpot; varying vec2 vWood;')
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vWood = ${place};
+          float dense = 0.0;
+          for (int a = -1; a < 2; a++) for (int b = -1; b < 2; b++) dense += texture2D(uWood, vWood + vec2(a, b) * vec2(${20 / (w.cols * w.cell)}, ${20 / (w.rows * w.cell)})).r / 9.0;
+          float away = length(vec3(position.x - cameraPosition.x, cameraPosition.y * 0.6, position.z - cameraPosition.z));
+          transformed.y += mix(6.0, 14.0, smoothstep(uFrom, uFrom * 1.7, away)) * smoothstep(0.1, 0.8, dense) * (0.8 + 0.5 * fract(sin(dot(position.xz, vec2(12.9898, 78.233))) * 43758.5453)) + 0.5;
+          vSpot = transformed;`);
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n${CROWN_GLSL}`)
+        .replace('#include <map_fragment>', `
+          float away = length(vec3(vSpot.x - cameraPosition.x, cameraPosition.y * 0.6, vSpot.z - cameraPosition.z));
+          float ragged = dice(floor(vSpot.xz / 3.0));
+          if (texture2D(uWood, vWood).r < 0.35 + ragged * 0.3 || away < uFrom * (0.9 + 0.25 * ragged)) discard;
+          float dot_ = length(fwidth(vSpot.xz));
+          float near = 1.0 - smoothstep(3.0, 12.0, dot_);
+          vec4 leaf = near > 0.0 ? crown(vSpot.xz) : vec4(0.6, 0.0, 0.0, 0.5);
+          float patchy = cloud(vSpot.xz / 34.0) * 0.45 + cloud(vSpot.xz / 95.0) * 0.3 + cloud(vSpot.xz / 310.0) * 0.25;
+          diffuseColor.rgb *= mix(vec3(0.62, 0.7, 0.6), vec3(1.34, 1.26, 1.2), smoothstep(0.2, 0.8, patchy));
+          vec2 bump = vec2(cloud(vSpot.xz / 34.0 + vec2(0.35, 0.0)) - cloud(vSpot.xz / 34.0 - vec2(0.35, 0.0)), cloud(vSpot.xz / 34.0 + vec2(0.0, 0.35)) - cloud(vSpot.xz / 34.0 - vec2(0.0, 0.35)));
+          diffuseColor.rgb *= mix(vec3(1.0), (0.35 + 0.95 * leaf.x) * mix(vec3(0.9, 0.95, 0.85), vec3(1.15, 1.08, 0.95), leaf.w), near);`)
+        .replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(normal + (viewMatrix * vec4(leaf.y * near - bump.x * 0.45, 0.0, leaf.z * near - bump.y * 0.45, 0.0)).xyz);');
+    };
+    const [p, n] = [position.array, w.cell];
+    const near = (k: number) => {
+      const [i, j] = [Math.round((ORIGIN_N - w.n - p[k * 3 + 2]!) / n), Math.round((p[k * 3]! + ORIGIN_E - w.e) / n)];
+      for (let a = -3; a <= 3; a++) for (let b = -3; b <= 3; b++) if (i + a >= 0 && j + b >= 0 && i + a < w.rows && j + b < w.cols && wood[(i + a) * w.cols + j + b]) return true;
+      return false;
+    };
+    const known = new Map<number, boolean>();
+    const leafy = (k: number) => known.get(k) ?? (known.set(k, near(k)), known.get(k)!);
+    const pick = (list: number[]) => {
+      const out: number[] = [];
+      for (let i = 0; i < list.length; i += 6) if (leafy(list[i]!) || leafy(list[i + 2]!)) out.push(...list.slice(i, i + 6));
+      return out.length ? out : null;
+    };
+    return Object.assign(pick, { material });
   }
 
   private boxes(file: MapFile, detail: Texture): Group | null {

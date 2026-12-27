@@ -16,9 +16,9 @@ from scipy import ndimage as nd
 from shapely import STRtree
 from shapely.geometry import box
 
-from . import geo, geom, ground, nature, tilefile, tiles
+from . import geo, geom, ground, nature, published, tilefile, tiles
 from .buildings import STYLES as BUILDING_STYLES
-from .buildings import NEAR, ROOFS
+from .buildings import NEAR, ROOFS, SITE
 from .graph import offset
 from .paths import WORK
 from .lanes import bus_lane
@@ -746,7 +746,7 @@ class World:
         out.add(label + "Info", b, "u1")
 
 
-HEIGHT_FROM = ("HDB storeys", "OpenStreetMap height", "OpenStreetMap storeys", "usual height for this kind", "plain shape, protected place", "covered walkway", NEAR)
+HEIGHT_FROM = ("HDB storeys", "OpenStreetMap height", "OpenStreetMap storeys", "usual height for this kind", "plain shape, protected place", "covered walkway", NEAR, published.FROM, SITE)
 
 
 def rgb565(c: int | None) -> int:

@@ -43,6 +43,20 @@ The program code in `game/` and `pipeline/` was written for this project. The ma
 - Source: https://registry.opendata.aws/copernicus-dem/
 - Note: Copy the exact notice from the licence PDF again before publishing.
 
+## Wikipedia: List of tallest buildings in Singapore
+
+- Licence: Creative Commons Attribution-ShareAlike 4.0 (page). Only plain facts are used: name, height, floors, year
+- Credit: Heights and floors of tall buildings: Wikipedia contributors.
+- Source: https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Singapore
+- Note: Kept as data/tall_buildings.csv, which is shared under the same licence as the page.
+
+## The Bukits of Singapore: two measured summits of Bukit Timah
+
+- Licence: Two plain facts (heights), with credit. No text or picture is copied
+- Credit: Heights of the west and south summits of Bukit Timah: The Bukits of Singapore.
+- Source: https://sites.google.com/view/sgbukits/home
+- Note: Kept as data/hills.csv.
+
 ## Microsoft Rocketbox Avatar Library
 
 - Licence: MIT

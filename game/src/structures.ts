@@ -2,7 +2,7 @@
 import { BoxGeometry, BufferAttribute, BufferGeometry, Color, CylinderGeometry, Group, InstancedMesh, Matrix4, Mesh, MeshLambertMaterial, Quaternion, TorusGeometry, Vector3 } from 'three';
 import type { MapFile } from './network';
 
-const KINDS = ['crane', 'chimney', 'mast', 'cable car tower', 'big wheel', 'light mast', 'supertree', 'lotus'] as const;
+const KINDS = ['crane', 'chimney', 'mast', 'cable car tower', 'big wheel', 'light mast', 'supertree', 'lotus', 'tower crane'] as const;
 type Part = [colour: number, geometry: BufferGeometry];
 
 /** Many simple shapes as one, each with its own colour. */
@@ -55,6 +55,22 @@ const SHAPES: Partial<Record<(typeof KINDS)[number], () => { parts: Part[]; metr
     for (const z of [-9, 9]) parts.push([blue, beam([-6.8, 30, z], [6.8, 30, z], 1.2)], [blue, beam([-6.8, 30, z], [0, 42, 0], 0.7)], [blue, beam([6.8, 30, z], [0, 42, 0], 0.7)]);
     parts.push([grey, beam([0, 31.5, -20], [0, 31.5, 44], 1.6, 2.6)], [grey, beam([0, 42, 0], [0, 32, 40], 0.3)], [grey, beam([0, 42, 0], [0, 32, -18], 0.3)], [0xe8e6df, new BoxGeometry(5, 4, 8).translate(0, 34, -13)], [0x46525a, new BoxGeometry(2.4, 2.6, 2.4).translate(0, 28.6, 14)]);
     return { parts, metres: 42 };
+  },
+  // the yellow crane on a building site: a square mast, a long arm with a hook, a short arm with a weight
+  'tower crane': () => {
+    const parts: Part[] = [];
+    const [yellow, grey] = [0xd9a52b, 0x8d9294];
+    for (let y = 0; y < 44; y += 4) {
+      for (const [x, z] of [[-0.9, -0.9], [0.9, -0.9], [0.9, 0.9], [-0.9, 0.9]] as const) parts.push([yellow, beam([x, y, z], [x, y + 4, z], 0.2)]);
+      const s = (y / 4) % 2 ? 1 : -1;
+      for (const q of [-0.9, 0.9]) parts.push([yellow, beam([-0.9 * s, y, q], [0.9 * s, y + 4, q], 0.11)], [yellow, beam([q, y, -0.9 * s], [q, y + 4, 0.9 * s], 0.11)]);
+    }
+    for (const x of [-0.7, 0.7]) parts.push([yellow, beam([x, 44, -14], [x, 44, 46], 0.2)]);
+    parts.push([yellow, beam([0, 45.5, -2], [0, 45.5, 44], 0.2)]);
+    for (let z = -2; z < 44; z += 4) for (const x of [-0.7, 0.7]) parts.push([yellow, beam([x, 44, z], [0, 45.5, z + 2], 0.1)], [yellow, beam([0, 45.5, z + 2], [x, 44, z + 4], 0.1)]);
+    parts.push([yellow, beam([0, 44, 0], [0, 50, 0], 0.7)], [grey, beam([0, 50, 0], [0, 45.5, 30], 0.12)], [grey, beam([0, 50, 0], [0, 44, -13], 0.12)], [0xa9a8a2, new BoxGeometry(1.8, 2.6, 2.4).translate(0, 42.9, -12.6)]);
+    parts.push([0xe8e6df, new BoxGeometry(1.4, 2, 1.8).translate(1.7, 43, 1.4)], [grey, beam([0, 43.9, 27], [0, 31, 27], 0.08)], [0xc2503f, new BoxGeometry(0.7, 0.9, 0.7).translate(0, 30.6, 27)]);
+    return { parts, metres: 50 };
   },
   chimney: () => ({
     parts: [[0xd4d1ca, new CylinderGeometry(1.5, 2.2, 40, 14).translate(0, 20, 0)], ...[37.5, 33.5].map((y): Part => [0xb5463a, new CylinderGeometry(1.62, 1.64, 1.8, 14).translate(0, y, 0)])], metres: 40,
@@ -185,7 +201,7 @@ export class Structures extends Group {
       const g = join(parts);
       const place = (i: number) => {
         // where a shape is round, its radius is kept instead of a direction
-        const [turn, wide] = radius ? [i, a[i * 6 + 4]! / 10 / radius] : [(-a[i * 6 + 4]! / 10 / 180) * Math.PI, 1];
+        const [turn, wide] = radius ? [i, a[i * 6 + 4]! / 10 / radius] : [(-a[i * 6 + 4]! / 10 / 180) * Math.PI, kind === 'mast' ? Math.max(1, a[i * 6 + 3]! / 10 / metres) ** 1.2 : 1];
         return m.compose(new Vector3(a[i * 6]!, a[i * 6 + 2]! / 10, a[i * 6 + 1]!), new Quaternion().setFromAxisAngle(up, turn), one.set(wide, a[i * 6 + 3]! / 10 / metres, wide));
       };
       // things that stand together are drawn together, so that what is behind you costs nothing

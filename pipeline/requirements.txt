@@ -5,6 +5,7 @@ pyproj==3.7.1
 pyshp==3.2.0
 scipy==1.15.3
 numba==0.68.1
+scikit-learn==1.10.0
 rasterio==1.5.2; python_version >= "3.12"
 rasterio==1.4.4; python_version < "3.12"
 pytest==9.2.0

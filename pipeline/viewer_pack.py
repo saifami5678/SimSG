@@ -246,7 +246,7 @@ def _tree_count() -> int:
     return len(np.load(nature.TREES)["e"]) if nature.TREES.exists() else 0
 
 
-FAR_GROUND_M, FAR_COVER_M = 100.0, 40.0
+FAR_GROUND_M, FAR_COVER_M, FAR_WOOD_M = 60.0, 40.0, 20.0
 
 
 def pack(con: sqlite3.Connection, out: Path | None = None, boundary: Path | None = None, world: bool = True) -> Path:
@@ -371,6 +371,12 @@ def _world_parts(con: sqlite3.Connection, part) -> dict:
             most = np.maximum(most, n)
         part("cover", best, "u1")
         head["cover"] = {"e": ground.E0, "n": ground.N0, "cell": FAR_COVER_M, "rows": rows, "cols": cols}
+        # where trees stand close together: seen from far away, the forest is a roof of leaves above the ground
+        step = round(FAR_WOOD_M / nature.CELL)
+        rows, cols = c.shape[0] // step, c.shape[1] // step // 8 * 8
+        wood = (c[:rows * step, :cols * step] == nature.KIND["forest"]).reshape(rows, step, cols, step).mean(axis=(1, 3)) > 0.5
+        part("wood", np.packbits(wood), "u1")
+        head["wood"] = {"e": ground.E0, "n": ground.N0, "cell": FAR_WOOD_M, "rows": rows, "cols": cols}
     h = far_houses(con)
     if len(h):
         h = h[np.argsort(-h[:, 6], kind="stable")]  # tallest first: from far away the viewer draws only the first ones
@@ -388,7 +394,10 @@ def _world_parts(con: sqlite3.Connection, part) -> dict:
     if fit.exists():
         from . import areas, boundary, protected, structures
         things, head["structures"] = structures.load(areas.to_metres(boundary.national()), protected.areas(), g.at, water=lambda e, n: not g.land[int((n - ground.N0) / ground.CELL), int((e - ground.E0) / ground.CELL)])
-        part("thing", things * [1, 1, 10, 10, 10, 1], "i2")
+        from .buildings import SITE
+        cranes = structures.site_cranes([(k, shapely.from_wkb(g), b, h) for k, g, b, h in con.execute("SELECT id, geom, base_m, height_m FROM buildings WHERE height_source=?", (SITE,))])
+        head["structures"]["tower crane"] = [len(cranes), 0]
+        part("thing", np.concatenate([things, cranes]) * [1, 1, 10, 10, 10, 1], "i2")
     r = rides(con)
     if r:
         lines = thin([d.pop("p") for d in r], 0.35)

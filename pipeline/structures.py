@@ -19,8 +19,8 @@ from . import geo
 from .osm_clip import CLIP
 from .paths import ROOT
 
-KINDS = ("crane", "chimney", "mast", "cable car tower", "big wheel", "light mast", "supertree", "lotus")  # the order is shared with game/src/structures.ts
-USUAL = {"crane": 42.0, "chimney": 40.0, "mast": 40.0, "cable car tower": 45.0, "big wheel": 165.0, "light mast": 30.0, "supertree": 30.0, "lotus": 60.0}
+KINDS = ("crane", "chimney", "mast", "cable car tower", "big wheel", "light mast", "supertree", "lotus", "tower crane")  # the order is shared with game/src/structures.ts
+USUAL = {"crane": 42.0, "chimney": 40.0, "mast": 40.0, "cable car tower": 45.0, "big wheel": 165.0, "light mast": 30.0, "supertree": 30.0, "lotus": 60.0, "tower crane": 50.0}
 NOTES = json.loads((ROOT / "data" / "overrides.json").read_text(encoding="utf8"))
 _TREES = set(NOTES["supertrees"]["ways"])
 WHEEL = "big_wheel"
@@ -37,6 +37,11 @@ def _kind(t: dict) -> str | None:
     if m in ("mast", "tower", "communications_tower") and t.get("tower:type", "") not in ("minaret", "bell_tower", "climbing", "observation", "aircraft_control"):
         return "light mast" if t.get("tower:type") == "lighting" else "mast"
     return None
+
+
+def is_mast(t: dict) -> bool:
+    """A radio mast that is mapped with its outline: open steelwork, not a building."""
+    return t.get("man_made") in ("tower", "mast", "communications_tower") and t.get("tower:type") == "communication" and "building" not in t
 
 
 def is_supertree(tags: dict, way: int) -> bool:
@@ -65,6 +70,9 @@ def read(src: Path = CLIP) -> list[dict]:
                 e, n = geo._forward().transform([q.lon for q in o.nodes], [q.lat for q in o.nodes])
                 x, y = (min(e) + max(e)) / 2, (min(n) + max(n)) / 2
                 rings.append((x, y, max(max(e) - min(e), max(n) - min(n)) / 2, _number(t.get("height")) or 0))
+            elif is_mast(t) and o.nodes[0].location.valid():
+                high = _number(t.get("height"))
+                things.append({"lon": sum(n.lon for n in o.nodes) / len(o.nodes), "lat": sum(n.lat for n in o.nodes) / len(o.nodes), "kind": "mast", "high": high or USUAL["mast"], "known": bool(high), "turn": None})
             elif t.get("man_made") == "crane" or t.get("attraction") == WHEEL:
                 p = [(n.lon, n.lat) for n in o.nodes if n.location.valid()]
                 if len(p) < 4:
@@ -124,3 +132,19 @@ def load(land, hide, ground, src: Path = CLIP, water=None) -> tuple[np.ndarray, 
             counts[t["kind"]][0] += 1
             counts[t["kind"]][1] += t["known"]
     return out, counts
+
+
+def site_cranes(rows: list[tuple], apart: float = 38.0) -> np.ndarray:
+    """A tower crane on every larger building that is going up, as (x, z, ground, height, turn, kind). That there are cranes is certain, where each one stands is a guess.
+
+    `rows`: (id, shape, ground, height) of the buildings under construction."""
+    out: list[tuple] = []
+    for k, g, base, high in sorted(rows, key=lambda r: -r[3]):
+        if high < 9 or g.area < 250:
+            continue
+        p = g.point_on_surface()
+        x, z = p.x - geo.ORIGIN_E, geo.ORIGIN_N - p.y
+        if all(math.hypot(x - o[0], z - o[1]) > apart for o in out):
+            arm = high + 11 + k % 4 * 4  # how high the arm turns above the ground. In the drawing it is at 44 of 50 m, and only the top of the mast shows above a tall building
+            out.append((x, z, base + max(0, arm - 44), min(50, arm / 0.88), k * 47 % 360, KINDS.index("tower crane")))
+    return np.array(out, float).reshape(-1, 6)

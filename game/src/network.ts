@@ -25,6 +25,8 @@ export interface Header {
   places?: string;
   ground?: Grid;
   cover?: Grid;
+  /** Where trees stand close together. */
+  wood?: Grid;
   rides?: Ride[];
   /** service, direction, length in km, breaks */
   buses?: [string, number, number, number][];

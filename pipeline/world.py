@@ -45,7 +45,7 @@ def polygons(layer: str, fields=("TYP_CD_DES",)) -> list[tuple]:
 
 def build(con: sqlite3.Connection, say=print) -> dict:
     t = time.time()
-    if ground.FILE.exists() and ground.FILE.stat().st_mtime > osm_clip.CLIP.stat().st_mtime:
+    if ground.FILE.exists() and ground.FILE.stat().st_mtime > max(p.stat().st_mtime for p in (osm_clip.CLIP, ground.HILLS)):
         land = ground.Ground.load()
     else:
         land = ground.build()
@@ -61,6 +61,8 @@ def build(con: sqlite3.Connection, say=print) -> dict:
     say(f"heights: {sol.crossings:,} crossings, {len(sol.tight)} too tight, {len(sol.steep)} too steep")
     on_land = [(sol.points[k], max(1.5, edges[p.id].width / 2)) for k, p in enumerate(parts) if p.kind == heights.ROAD and heights.level(lines[k]) == 0 and edges[p.id].status == "open"]
     rails = [(sol.points[k] - [0, 0, 0.25], 2.2) for k, p in enumerate(parts) if p.kind == heights.RAIL and heights.level(lines[k]) == 0 and not lines[k].soon]
+    apart = [sol.points[k][:, :2] for k, p in enumerate(parts) if p.kind == heights.ROAD and heights.level(lines[k]) != 0]
+    land = ground.follow(land, np.concatenate([q for q, _ in on_land]), np.concatenate(apart), ground.known_hills(ground.surface(ground.CELL), land.land))
     fit = ground.fit(ground.fit(land, rails, reach=11.0), on_land)
     fit.save(WORK / "fit.npz")
     road_h = [sol.points[k] for k, p in enumerate(parts) if p.kind == heights.ROAD]

@@ -14,7 +14,7 @@ The tests ran in a browser without a graphics card. Nobody has measured the spee
 | 2.4 You | 🟡 | Walk, run, sit, stairs. No crouching, no swimming |
 | 2.5 Controls | 🟡 | Keyboard and mouse, gamepad, touch. Keys can be changed. The gamepad was never tried with a real one |
 | 2.6 Saving | ✅ | Autosave, slots, export. A damaged save falls back to the one before |
-| 2.7 Finding the way on foot | ✅ | Real footpaths, crossings and the green man |
+| 2.7 Finding the way on foot | 🟡 | Real footpaths, crossings and the green man. Of 60 shop doors picked at random the test walked to 57. At the others the last metres lead into a wall, and you have to walk around the building |
 | 2.8 Using things | ✅ | Doors, gates, counters, machines, seats. Opening hours count |
 | 2.9 Driving and cycling | 🟡 | Car, taxi, van and bicycle, licence, speed limits, red lights, ERP, parking, fines. No mirrors, wipers or indicators that you work yourself, no motorcycle to ride |
 | 2.10 Traffic | 🟡 | Cars follow lanes, lights and each other, near you only. Overtaking is simple |
@@ -44,8 +44,8 @@ The tests ran in a browser without a graphics card. Nobody has measured the spee
 | 3.3 Sun, sky, shadow | ✅ | The sun and moon stand where they do in Singapore |
 | 3.4 Weather | ✅ | Cloud, rain, storms, wet roads, umbrellas |
 | 3.5 Night | ✅ | Windows, lamps, signs, vehicles. Quieter late at night |
-| 3.6 Buildings | 🟡 | Mapped outlines and roofs, tiled roofs, void decks, shopfronts. Fronts are drawn by rule. See buildings.md for heights |
-| 3.7 Plants and animals | 🟡 | 8 kinds of trees that move in the wind. Mynahs, pigeons, cats, monitor lizards, otters and egrets |
+| 3.6 Buildings | 🟡 | Mapped outlines and roofs, tiled roofs, void decks, shopfronts, building sites with cranes. Fronts are drawn by rule. See buildings.md for heights and hills.md for the ground |
+| 3.7 Plants and animals | 🟡 | 8 kinds of trees that move in the wind. Distant forests are drawn as one roof of leaves. Mynahs, pigeons, cats, monitor lizards, otters and egrets |
 | 3.8 Signs and small things | 🟡 | Real street names and bus stop codes. Festive lights on Orchard Road, in Chinatown, Geylang Serai and Little India at the right time of year. Few small objects |
 | 3.9 to 3.11 Districts | 🟡 | Bishan, Orchard Road and Marina Bay work like the rest of the island. No hand-made extra detail except a few landmarks |
 | 3.12 Interiors | 🟡 | About 25 kinds of rooms, reused across the island. No real floor plans |

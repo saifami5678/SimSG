@@ -34,6 +34,10 @@
 | 27 Dec 2026 | 1.20 again | Buildings checked for exact shapes and heights | Unknown heights now come from similar neighbours, tested on known ones. Mapped roof shapes, colours and building parts are drawn. 8 HDB street codes had the wrong street, which gave about 80 blocks another block's storeys: found by distance and corrected. Numbers: [buildings.md](buildings.md) |
 | 27 Dec 2026 | 1.20 again | Overlapping outlines from two sources | A wall is no longer drawn twice in the same place. Towers whose lower floors are not mapped now reach the ground |
 | 27 Dec 2026 | 2.7, 2.17 | Two faults found by playing ten days in a row | Buses waited for ever at junctions with a separate light for turning right. Walking directions could lead through the inside of a station. Both are fixed, and the ten days pass |
+| 28 Dec 2026 | 1.19 again | New ground: sharper hills, and 71 hills at their listed height | Each listed hill was hidden once and found again: 4.4 m off on average, 13.9 m before. Roads more than 3 m off the ground fell from 955 to 613, crossings that are too tight from 13 to 4. Numbers: [hills.md](hills.md) |
+| 28 Dec 2026 | 1.20 again | Published heights for the tallest towers, a better method for unknown storeys, and building sites | A harder and fairer test than before: about 59% of the unknown buildings should be exactly right and 87% within one storey (49% and 83% before). The 88% given for houses on 27 December came from a test that was too easy. Numbers: [buildings.md](buildings.md) |
+| 28 Dec 2026 | 1.20 again | Faults found by looking at the tallest shapes | Towers that took the kind of the canopy next to them, decks that reached the ground, radio masts drawn as solid blocks, and unfinished buildings drawn as finished. All fixed |
+| 28 Dec 2026 | 3.7, part | Forests keep their height and shape in the distance | Compared in pictures from Bukit Timah, MacRitchie and Mount Faber |
 
 ## Decisions
 

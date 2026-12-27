@@ -92,7 +92,7 @@ def run(con: sqlite3.Connection, w: dict, things: dict, roads_check: dict | None
     add("1.10", "The same on the whole island, for what is open today", len(now) == 0, f"{len(now)} of {w['crossings']:,} crossings are too close. {len(tight) - len(now)} more involve roads or lines still being built")
     steep = [s for s in w["steep"] if s[0][0] not in ("path", "track") and s[0][2] == "open"]
     sp = [s for s in steep if _in([[s[2], s[3]]], box)[0]]
-    add("1.10", "No road is steeper than 6% (expressways) or 10% (others) (pilot)", not sp, f"{len(sp)} too steep")
+    add("1.10", "No road is steeper than 6% (expressways), 10% (streets) or 16% (service roads and ramps) (pilot)", not sp, f"{len(sp)} too steep")
     add("1.10", "The same on the whole island", not steep, f"{len(steep)} of {int(is_open.sum()):,} stretches are over the limit" + (f", worst {steep[0][1]:.0%} on {steep[0][0][1] or 'an unnamed ' + steep[0][0][0] + ' road'}" if steep else ""))
     for name in ("Marina Coastal Expressway", "Kallang-Paya Lebar Expressway"):
         ids = [k for k, e in enumerate(edges) if e.name and normalise(e.name) == normalise(name) and e.cls == "motorway" and w["road_tunnel"][k] and is_open[k]]

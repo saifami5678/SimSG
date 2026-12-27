@@ -57,7 +57,8 @@ The game saves by itself every five minutes and when you sleep. To move a life t
 - **Made up:** shops, brands, food prices, people, friends and phone apps.
 - **Estimated:** how often each train and bus comes. The real timetable needs a free key from LTA DataMall.
 - **Building outlines** are the mapped ones, to within a few centimetres of the source.
-- **Building heights** are recorded for one building in three: every HDB block, and most towers in the centre. Nobody has published the rest, so the map fills them in from similar neighbours. In the map, click a building to see which kind it is. The numbers are in [reports/buildings.md](reports/buildings.md).
+- **Building heights** are recorded for one building in three: every HDB block, and most towers in the centre. The tallest towers have their published height. Nobody has published the rest, so the map works them out from similar buildings nearby, their shape and what may be built on the land. In the map, click a building to see which kind it is. The numbers are in [reports/buildings.md](reports/buildings.md).
+- **Hills:** 71 hills have their listed height. The slopes and smaller hills come from satellite heights with the trees taken off, and can be a few metres wrong: [reports/hills.md](reports/hills.md).
 - **Fronts** (windows, doors, signs) are drawn by rule and do not copy the real ones.
 - What works and what is missing in the game: [reports/game_audit.md](reports/game_audit.md).
 

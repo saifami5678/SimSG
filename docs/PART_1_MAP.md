@@ -97,7 +97,7 @@
 
 1. Start each road at ground level (task 1.19 improves the ground later).
 2. Use the OSM `layer` tag and LTA's Vehicular Bridge/Flyover/Underpass layer to decide what passes over what.
-3. Raise or lower roads so crossings have at least **5.4 m** of clearance (design value), with ramp slopes of 6% or less on expressways and 10% or less elsewhere.
+3. Raise or lower roads so crossings have at least **5.4 m** of clearance (design value), with slopes of 6% or less on expressways, 10% or less on streets, and 16% or less on service roads and car park ramps.
 4. Build the road tunnels properly: KPE, MCE, the CTE tunnels and the Fort Canning Tunnel.
 
 **Done when:** no two crossing roads are closer than 4.5 m vertically, no slope breaks the limit, and a test drive through MCE and KPE never leaves the tunnel.
@@ -192,7 +192,7 @@
 ## F. Land, buildings and nature
 
 ### [x] 1.19 Ground and water
-*(Done: `pipeline/ground.py`. Roofs and treetops are taken out of the satellite heights, hills are tied to 80 known heights, and the ground is pressed onto the roads.)*
+*(Done: `pipeline/ground.py`. Treetops, roofs and building pits are taken out of the satellite heights, 71 hills get their listed height, and the ground follows the roads. Tested in `reports/hills.md`.)*
 
 1. Load the elevation data. It includes rooftops and treetops, so filter those out to find the real ground.
 2. Fit the ground smoothly to the roads, with retaining walls where LTA lists them.
@@ -201,7 +201,7 @@
 **Done when:** Bukit Timah Hill is the highest point at about 164 m 🔎, no road floats or is buried by more than 0.3 m, and the Singapore River is below its banks.
 
 ### [x] 1.20 Every building
-*(Done: `pipeline/buildings.py`. The URA height limit file was not downloaded. Guessed heights are held down by URA's plot ratio instead, and every guess is marked in `height_source`.)*
+*(Done: `pipeline/buildings.py`. The tallest towers have their published height (`pipeline/published.py`). Unknown storeys are worked out from similar buildings, the shape and URA's plot ratio (`pipeline/storeys.py`), and every guess is marked in `height_source`. The URA height limit file was not downloaded.)*
 
 1. Take outlines from OSM and HDB.
 2. Choose heights in this order: HDB storeys, then the OSM height or level tag, then a sensible value for the land use, **never above the URA height limit**.

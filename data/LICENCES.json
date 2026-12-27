@@ -1,108 +1,128 @@
 {
-  "about": "Every source used in SG Sim Mako. use = ship: may go into the map. use = check-only: may only be compared against.",
-  "sources": [
-    {
-      "id": "osm",
-      "name": "OpenStreetMap, through Geofabrik (Malaysia, Singapore and Brunei extract)",
-      "url": "https://download.geofabrik.de/asia/malaysia-singapore-brunei.html",
-      "licence": "Open Database License (ODbL) 1.0",
-      "credit": "© OpenStreetMap contributors",
-      "use": "ship",
-      "downloaded": "2026-12-27",
-      "note": "If the game is published, the OSM-based map database must be offered under the ODbL."
-    },
-    {
-      "id": "lta",
-      "name": "LTA DataMall geospatial layers",
-      "url": "https://datamall.lta.gov.sg/content/datamall/en/static-data.html",
-      "licence": "Singapore Open Data Licence",
-      "credit": "Contains information from LTA DataMall, made available by the Land Transport Authority under the terms of the Singapore Open Data Licence.",
-      "use": "ship",
-      "downloaded": "2026-12-27"
-    },
-    {
-      "id": "lta-bus",
-      "name": "LTA bus stops and service order, through the sgbusdata project",
-      "url": "https://github.com/cheeaun/sgbusdata",
-      "licence": "LTA DataMall terms (data), MIT (the project's code)",
-      "credit": "Bus data © Land Transport Authority, via LTA DataMall.",
-      "use": "ship",
-      "downloaded": "2026-12-26",
-      "note": "Only stops and stop order are used. The project's route line shapes are NOT used, because some come from OneMap and Citymapper."
-    },
-    {
-      "id": "hdb",
-      "name": "HDB Existing Building and HDB Property Information",
-      "url": "https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view",
-      "licence": "Singapore Open Data Licence",
-      "credit": "Contains information from HDB datasets on data.gov.sg, made available under the terms of the Singapore Open Data Licence.",
-      "use": "ship",
-      "downloaded": "2026-12-27"
-    },
-    {
-      "id": "ura",
-      "name": "URA Master Plan 2025: land use, buildings and planning area boundary",
-      "url": "https://data.gov.sg/datasets/d_a8c3546b26712e35021f3a681d0353ae/view",
-      "licence": "Singapore Open Data Licence",
-      "credit": "Contains information from URA Master Plan 2025 datasets on data.gov.sg, made available under the terms of the Singapore Open Data Licence.",
-      "use": "ship",
-      "downloaded": "2026-12-27"
-    },
-    {
-      "id": "copernicus-dem",
-      "name": "Copernicus DEM GLO-30 ground heights",
-      "url": "https://registry.opendata.aws/copernicus-dem/",
-      "licence": "Licence for the use of the Copernicus WorldDEM-30",
-      "credit": "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
-      "use": "ship",
-      "downloaded": "2026-12-27",
-      "note": "Copy the exact notice from the licence PDF again before publishing."
-    },
-    {
-      "id": "railrouter",
-      "name": "RailRouter SG station list",
-      "url": "https://github.com/cheeaun/railrouter-sg",
-      "licence": "Data belongs to LTA, data.gov.sg, SMRT and SBS Transit",
-      "credit": "Used only to check station counts.",
-      "use": "check-only",
-      "downloaded": null
-    },
-    {
-      "id": "nus-hdb3d",
-      "name": "NUS Urban Analytics Lab, 3D HDB models",
-      "url": "https://github.com/ualsg/hdb3d-data",
-      "licence": "MIT License (code and data repository)",
-      "credit": "Used only to check HDB heights.",
-      "use": "check-only",
-      "downloaded": "2026-12-27"
-    },
-    {
-      "id": "rocketbox",
-      "name": "Microsoft Rocketbox Avatar Library",
-      "url": "https://github.com/microsoft/Microsoft-Rocketbox",
-      "licence": "MIT",
-      "credit": "Microsoft Rocketbox Avatar Library, © Microsoft Corporation, MIT licence.",
-      "use": "ship",
-      "downloaded": "2026-12-27",
-      "note": "27 people and 7 movements, made smaller for the browser. Clothes are recoloured. The licence text is in tools/people/ROCKETBOX_LICENSE.md."
-    },
-    {
-      "id": "ptc",
-      "name": "Public Transport Council: bus and train fares from 26 December 2026",
-      "url": "https://www.ptc.gov.sg/",
-      "licence": "Public facts (a fare table)",
-      "credit": "Fares: Public Transport Council.",
-      "use": "ship",
-      "downloaded": "2026-12-26"
-    },
-    {
-      "id": "three",
-      "name": "three.js",
-      "url": "https://threejs.org",
-      "licence": "MIT",
-      "credit": "three.js, © three.js authors, MIT licence.",
-      "use": "ship",
-      "downloaded": "2026-12-26"
-    }
-  ]
+ "about": "Every source used in SG Sim Mako. use = ship: may go into the map. use = check-only: may only be compared against.",
+ "sources": [
+  {
+   "id": "osm",
+   "name": "OpenStreetMap, through Geofabrik (Malaysia, Singapore and Brunei extract)",
+   "url": "https://download.geofabrik.de/asia/malaysia-singapore-brunei.html",
+   "licence": "Open Database License (ODbL) 1.0",
+   "credit": "© OpenStreetMap contributors",
+   "use": "ship",
+   "downloaded": "2026-12-27",
+   "note": "If the game is published, the OSM-based map database must be offered under the ODbL."
+  },
+  {
+   "id": "lta",
+   "name": "LTA DataMall geospatial layers",
+   "url": "https://datamall.lta.gov.sg/content/datamall/en/static-data.html",
+   "licence": "Singapore Open Data Licence",
+   "credit": "Contains information from LTA DataMall, made available by the Land Transport Authority under the terms of the Singapore Open Data Licence.",
+   "use": "ship",
+   "downloaded": "2026-12-27"
+  },
+  {
+   "id": "lta-bus",
+   "name": "LTA bus stops and service order, through the sgbusdata project",
+   "url": "https://github.com/cheeaun/sgbusdata",
+   "licence": "LTA DataMall terms (data), MIT (the project's code)",
+   "credit": "Bus data © Land Transport Authority, via LTA DataMall.",
+   "use": "ship",
+   "downloaded": "2026-12-26",
+   "note": "Only stops and stop order are used. The project's route line shapes are NOT used, because some come from OneMap and Citymapper."
+  },
+  {
+   "id": "hdb",
+   "name": "HDB Existing Building and HDB Property Information",
+   "url": "https://data.gov.sg/datasets/d_16b157c52ed637edd6ba1232e026258d/view",
+   "licence": "Singapore Open Data Licence",
+   "credit": "Contains information from HDB datasets on data.gov.sg, made available under the terms of the Singapore Open Data Licence.",
+   "use": "ship",
+   "downloaded": "2026-12-27"
+  },
+  {
+   "id": "ura",
+   "name": "URA Master Plan 2025: land use, buildings and planning area boundary",
+   "url": "https://data.gov.sg/datasets/d_a8c3546b26712e35021f3a681d0353ae/view",
+   "licence": "Singapore Open Data Licence",
+   "credit": "Contains information from URA Master Plan 2025 datasets on data.gov.sg, made available under the terms of the Singapore Open Data Licence.",
+   "use": "ship",
+   "downloaded": "2026-12-27"
+  },
+  {
+   "id": "copernicus-dem",
+   "name": "Copernicus DEM GLO-30 ground heights",
+   "url": "https://registry.opendata.aws/copernicus-dem/",
+   "licence": "Licence for the use of the Copernicus WorldDEM-30",
+   "credit": "Produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+   "use": "ship",
+   "downloaded": "2026-12-27",
+   "note": "Copy the exact notice from the licence PDF again before publishing."
+  },
+  {
+   "id": "wiki-tall",
+   "name": "Wikipedia: List of tallest buildings in Singapore",
+   "url": "https://en.wikipedia.org/wiki/List_of_tallest_buildings_in_Singapore",
+   "licence": "Creative Commons Attribution-ShareAlike 4.0 (page). Only plain facts are used: name, height, floors, year",
+   "credit": "Heights and floors of tall buildings: Wikipedia contributors.",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "Kept as data/tall_buildings.csv, which is shared under the same licence as the page."
+  },
+  {
+   "id": "sgbukits",
+   "name": "The Bukits of Singapore: two measured summits of Bukit Timah",
+   "url": "https://sites.google.com/view/sgbukits/home",
+   "licence": "Two plain facts (heights), with credit. No text or picture is copied",
+   "credit": "Heights of the west and south summits of Bukit Timah: The Bukits of Singapore.",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "Kept as data/hills.csv."
+  },
+  {
+   "id": "railrouter",
+   "name": "RailRouter SG station list",
+   "url": "https://github.com/cheeaun/railrouter-sg",
+   "licence": "Data belongs to LTA, data.gov.sg, SMRT and SBS Transit",
+   "credit": "Used only to check station counts.",
+   "use": "check-only",
+   "downloaded": null
+  },
+  {
+   "id": "nus-hdb3d",
+   "name": "NUS Urban Analytics Lab, 3D HDB models",
+   "url": "https://github.com/ualsg/hdb3d-data",
+   "licence": "MIT License (code and data repository)",
+   "credit": "Used only to check HDB heights.",
+   "use": "check-only",
+   "downloaded": "2026-12-27"
+  },
+  {
+   "id": "rocketbox",
+   "name": "Microsoft Rocketbox Avatar Library",
+   "url": "https://github.com/microsoft/Microsoft-Rocketbox",
+   "licence": "MIT",
+   "credit": "Microsoft Rocketbox Avatar Library, © Microsoft Corporation, MIT licence.",
+   "use": "ship",
+   "downloaded": "2026-12-27",
+   "note": "27 people and 7 movements, made smaller for the browser. Clothes are recoloured. The licence text is in tools/people/ROCKETBOX_LICENSE.md."
+  },
+  {
+   "id": "ptc",
+   "name": "Public Transport Council: bus and train fares from 26 December 2026",
+   "url": "https://www.ptc.gov.sg/",
+   "licence": "Public facts (a fare table)",
+   "credit": "Fares: Public Transport Council.",
+   "use": "ship",
+   "downloaded": "2026-12-26"
+  },
+  {
+   "id": "three",
+   "name": "three.js",
+   "url": "https://threejs.org",
+   "licence": "MIT",
+   "credit": "three.js, © three.js authors, MIT licence.",
+   "use": "ship",
+   "downloaded": "2026-12-26"
+  }
+ ]
 }

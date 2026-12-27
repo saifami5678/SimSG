@@ -1,8 +1,8 @@
-"""Roofs, colours, towers that stand on something, and heights asked from neighbours."""
+"""Roofs, colours, towers that stand on something, and heights where the map has none."""
 import numpy as np
 import shapely
 
-from pipeline import buildings, structures
+from pipeline import buildings, published, storeys, structures
 
 
 def row(x, y, w, d, low, high, style="office", source="osm", came="OpenStreetMap height", floors=None):
@@ -40,13 +40,6 @@ def test_roofs_and_colours():
     assert buildings.colour("not a colour") is None
 
 
-def test_unknown_house_gets_the_storeys_of_its_neighbours():
-    known = [row(20 * i, 0, 10, 12, 0, 10.9, "landed", came="OpenStreetMap storeys", floors=3) for i in range(40)]
-    ask = row(405, 20, 10, 12, 0, 7.6, "landed", came="usual height for this kind", floors=2)
-    buildings.ask_neighbours([*known, ask])
-    assert ask["floors"] == 3 and ask["from"] == buildings.NEAR
-
-
 def test_supertrees_are_found_by_tag():
     assert structures.is_supertree({"building:material": "grass", "building:colour": "#76c82e"}, 1)
     assert not structures.is_supertree({"building": "yes"}, 1)
@@ -68,3 +61,64 @@ def test_a_street_far_from_its_blocks_is_not_its_street():
     away = lambda code, street: 90.0 if street == "NEAR RD" else 20000.0
     assert buildings.hdb_streets([("51", "A"), ("52", "A")], rows, away) == {"A": "NEAR RD"}
     assert buildings.hdb_streets([("51", "A"), ("52", "A")], rows, lambda c, s: 20000.0) == {}
+
+
+def test_unknown_house_gets_the_roof_next_door():
+    known = [{**row(20 * i, 0, 10, 12, 0, 10.9, "landed"), "roof": ("hip", 2.0, 90, True), "roof_rgb": 5} for i in range(40)]
+    ask = {**row(405, 20, 10, 12, 0, 7.6, "landed"), "roof": ("flat", None, None, False)}
+    assert buildings.copy_roofs([*known, ask]) == 1 and ask["roof"][0] == "hip" and ask["roof_rgb"] == 5
+
+
+def test_unknown_house_gets_the_storeys_of_houses_like_it():
+    rng = np.random.default_rng(1)
+    rows = []
+    for k in range(400):  # small houses have 2 storeys, large ones 3
+        big = bool(rng.integers(2))
+        rows.append(row(float(rng.uniform(0, 3000)), float(rng.uniform(0, 3000)), 9, 18 if big else 9, 0, 8, "landed", came="OpenStreetMap storeys", floors=3 if big else 2))
+    ask = [row(500, 500, 9, 18, 0, 8, "landed", came="usual height for this kind", floors=1), row(900, 500, 9, 9, 0, 8, "landed", came="usual height for this kind", floors=1), row(900, 900, 9, 9, 0, 8, "landed", came="usual height for this kind", floors=1)]
+    rows += ask
+    for r in rows:
+        r["source"] = "osm"
+    units = np.array([(904.0, 904.0, 5)])  # a shop on the fifth floor is known in the last one
+    table = storeys.Table([{**r, "lot": 0} for r in rows], ["landed"], [1.4], np.array([shapely.box(-10, -10, 3100, 3100)]), units)
+    storeys.fill(rows, table, {"landed": 3.3}, "word")
+    assert [r["floors"] for r in ask] == [3, 2, 5]
+    assert ask[0]["from"] == "word" and abs(ask[0]["h"] - (3 * 3.3 + 1)) < 1e-6
+
+
+def test_building_sites_grow_with_time():
+    assert buildings.progress({"opening_date": "2030"}) < 0.2
+    assert buildings.progress({"opening_date": "2027-06"}) == 1.0
+    assert buildings.progress({}) == 0.5
+    late, soon = buildings.progress({"opening_date": "2029-Q4"}), buildings.progress({"opening_date": "2028-Q1"})
+    assert late < soon
+
+
+def test_published_tower_gets_its_height():
+    g = lambda x: row(x, 0, 30, 30, 0, 150, "office", came="OpenStreetMap storeys", floors=45)
+    tower, wrong = {**g(0), "t": {"name": "Big Tower"}}, {**g(200), "t": {"name": "Small Tower"}}
+    listed = [{"name": "Big Tower", "key": "big tower", "h": 200.0, "floors": 46, "year": 2000}, {"name": "Small Tower", "key": "small tower", "h": 200.0, "floors": 20, "year": 2000}]
+    zones = {"big tower": [tower["g"]], "small tower": [wrong["g"]]}
+    hits = {rec["name"]: ks for rec, ks, how in published.match([tower, wrong], zones, listed) if how == "ok"}
+    assert list(hits.get("Big Tower", [])) == [0] and "Small Tower" not in hits  # 45 floors against 20: another building
+
+
+def test_cranes_stand_on_building_sites():
+    from shapely.geometry import box
+    c = structures.site_cranes([(1, box(30000, 30000, 30040, 30040), 5.0, 60.0), (2, box(30010, 30010, 30050, 30050), 5.0, 50.0), (3, box(30500, 30000, 30540, 30040), 5.0, 4.0)])
+    assert len(c) == 1 and c[0][2] + c[0][3] * 0.88 > 65 + 10
+
+
+def test_a_deck_on_several_towers_comes_down_as_a_whole():
+    deck = row(0, 0, 100, 25, 160, 164, came="OpenStreetMap storeys")
+    rows = [deck, *[row(x, 0, 8, 25, 0, 134) for x in (0, 30, 60, 90)], row(0, 0, 100, 100, 0, 22)]
+    buildings.stand(rows)
+    assert (deck["low"], deck["h"]) == (134, 138)
+
+
+def test_a_tower_on_a_mall_is_not_a_mall():
+    t = {"building": "retail", "building:levels": "30", "building:min_level": "4"}
+    assert buildings.tower_style("mall", {**t, "name": "Lucky Residence"}, 30, "shops") == "condo"
+    assert buildings.tower_style("mall", {**t, "name": "Grand Hotel"}, 30, "shops") == "hotel"
+    assert buildings.tower_style("mall", t, 30, "shops") == "office"
+    assert buildings.tower_style("mall", {"building": "retail"}, 6, "shops") == "mall"

@@ -39,7 +39,7 @@ export const HOUSES: HouseLook[] = [
   H('Protected place', [0xbdbdb6], 0xa9a9a2, [40, 40, 0, 0]),
   H('Tank', [0xdcdedb, 0xe6e6e2], 0xcfd2cf, [40, 40, 0, 0]),
 ];
-export const HEIGHT_FROM = ['HDB storeys', 'OpenStreetMap height', 'OpenStreetMap storeys', 'the usual height for this kind of building', 'a plain shape, protected place', 'the usual height of a covered walkway', 'the storeys of the most similar neighbours'];
+export const HEIGHT_FROM = ['HDB storeys', 'OpenStreetMap height', 'OpenStreetMap storeys', 'the usual height for this kind of building', 'a plain shape, protected place', 'the usual height of a covered walkway', 'similar buildings, its shape and its land', 'a published list of tall buildings', 'a guess of how far the work on it is'];
 
 export const ASPHALT = 0x55595c;
 export const KERB = 0xb9b8b2;

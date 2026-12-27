@@ -1,6 +1,7 @@
 import json
 
 import numpy as np
+from scipy import ndimage as nd
 import osmium
 import pytest
 import shapely
@@ -148,6 +149,23 @@ def test_signals_control_lanes_and_share_phases(osm):
 
 # ---- ground, buildings, tiles
 
+def test_trees_and_roofs_are_taken_off_the_hills():
+    rows, cols = np.mgrid[0:300, 0:300]
+    real = 8 + 60 * np.exp(-((rows - 100) ** 2 + (cols - 100) ** 2) / (2 * 14**2)) + 45 * np.exp(-((rows - 200) ** 2 + (cols - 200) ** 2) / (2 * 12**2))
+    wood = np.hypot(rows - 100, cols - 100) < 45
+    town = np.zeros_like(real)
+    town[190:280:6, 40:120:6] = 1
+    top = real + 12 * wood + 15 * town
+    s = ground.Sight(top.astype("f4"), np.ones(real.shape, bool), wood, np.zeros(real.shape, bool), nd.uniform_filter(town, 2).astype("f4"))
+    at = lambda i, j: (ground.E0 + j * ground.CELL, ground.N0 + i * ground.CELL)
+    known = np.array([(*at(100, 100), real[100, 100])])
+    z = ground.bare(s, known)
+    assert abs(ground.summit(z, *at(100, 100))[0] - real[100, 100]) < 0.5, "a listed summit has its listed height"
+    assert abs(ground.summit(z, *at(200, 200))[0] - real[200, 200]) < 4, "another hill is found"
+    assert np.abs(z[230:270, 60:100] - 8).mean() < 3, "roofs are not hills"
+    assert z.max() <= ground.HIGHEST_M
+
+
 def test_ground_is_pressed_onto_the_road():
     g = ground.Ground(np.full(ground.grid(), 10.0, "f4"), np.ones(ground.grid(), bool))
     road = np.array([[30000.0, 30000, 10.6], [30200, 30000, 10.6]])
@@ -194,3 +212,17 @@ def test_surface_height_follows_the_middle_line():
     s = tiles3d.Surface(tiles3d.GROUND, 0, [0], {"edges": [e], "road_h": [np.array([[0.0, 0, 2], [100, 0, 12]])]})
     assert s.height(np.array([[50.0, 3.9], [0, -4], [120, 0]])).tolist() == [7, 2, 12]
     assert s.inside(shapely.box(-9, -20, 109, 20)).area == pytest.approx(848, abs=3), "100 m x 8 m and two round ends, cut at the edge"
+
+
+def test_the_ground_follows_the_streets():
+    z = np.full(ground.grid(), 10.0, "f4")
+    z[1000:1010, 1000:1100] = 22.0  # a step that no street could climb
+    g = ground.Ground(z, np.ones(ground.grid(), bool))
+    e = np.linspace(10000, 11000, 200)
+    n = np.full(200, ground.N0 + 1005 * ground.CELL)
+    road = np.column_stack([e, n, np.full(200, 12.0)])
+    out = ground.follow(g, road, np.zeros((0, 2)), np.zeros((0, 3)))
+    assert np.abs(out.at(e[40:160], n[40:160]) - 12).max() < 1.5
+    assert abs(out.z[1200, 1050] - 10) < 0.01, "far from the street nothing changes"
+    ramp = ground.follow(g, road, road[:, :2], np.zeros((0, 3)))
+    assert np.array_equal(ramp.z, g.z), "a ramp says nothing about the ground"

@@ -310,6 +310,7 @@ void main() {
         this.network.update(eye, eye, Math.max(30, eye.y), this.level.paths, pixel, eye.y, seen);
         this.pools.update(eye, [...this.city.tiles.values()], this.city.version);
         this.far.thrift = this.level.name === 'Low' ? 2.2 : 1;
+        this.far.leavesFrom.value = this.level.trees.far * 0.6;
         this.far.update(eye, seen, (away) => Math.max(this.level.name === 'Low' ? 12 : 0, away / (this.level.name === 'Low' ? 300 : 800)));
       } else this.scene.background = new Color(0x14181a);
       this.light(eye);

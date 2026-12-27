@@ -21,9 +21,9 @@ Built 27 December 2026, 02:52.
 | Station exits | 646 |
 | Platforms | 469 |
 | Bus services, each direction | 802 |
-| Buildings | 128,017 |
+| Buildings | 127,958 |
 | Street furniture | 441,038 |
-| Trees | 2,321,129 |
+| Trees | 2,321,126 |
 
 ## Every road and path (task 1.7)
 

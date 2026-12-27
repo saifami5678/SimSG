@@ -13,13 +13,13 @@ import shapely
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
-from . import areas, geo, geom, structures
+from . import areas, geo, geom, published, storeys, structures
 from .names import normalise
 from .osm_clip import CLIP
-from .paths import RAW
+from .paths import RAW, WORK
 
 HDB_FLOOR, HDB_GROUND, HDB_TOP = 2.8, 3.6, 1.2  # a normal floor, the open ground floor, and the edge of the roof
-FLOOR = {"office": 4.6, "mall": 5.0, "factory": 6.0, "hotel": 4.0, "school": 3.8, "condo": 3.2, "landed": 3.3, "shophouse": 3.8, "worship": 5.0, "public": 4.0, "carpark": 3.0, "roof": 4.0}
+FLOOR = {"office": 4.6, "mall": 5.0, "factory": 6.0, "hotel": 3.8, "school": 3.8, "condo": 3.4, "landed": 3.3, "shophouse": 3.8, "worship": 5.0, "public": 4.0, "carpark": 3.0, "roof": 4.0, "hdb slab": 2.85, "hdb point": 2.85}
 # Styles are shared with game/src/buildings.ts
 STYLES = ("hdb slab", "hdb point", "condo", "landed", "shophouse", "office", "mall", "factory", "school", "worship", "public", "hotel", "carpark", "roof", "station", "small", "shell", "tank")
 ROOFS = ("flat", "hip", "gable", "pyramid", "dome", "skillion", "round")
@@ -77,51 +77,32 @@ def ridge(r: dict, roof: str) -> tuple[str, float | None]:
     return roof, None
 
 
-NEAR = "storeys of the most similar neighbours"
+NEAR = "storeys worked out from similar buildings"
 
 
-def ask_neighbours(rows: list[dict]) -> Counter:
-    """Where nobody has mapped the storeys: ask the buildings of the same kind and size around it.
-
-    Tested on the buildings whose storeys are known (see reports/buildings.md), this is right far more often than one usual number for each kind.
-    """
+def copy_roofs(rows: list[dict]) -> int:
+    """Houses in one row have the same roof: a house without a mapped roof takes the one next door, if that is mapped."""
     from scipy.spatial import cKDTree
 
-    done = Counter()
-    of = defaultdict(list)
-    for k, r in enumerate(rows):
-        of[r["style"]].append(k)
-    for style, ks in of.items():
-        if style in ("roof", "tank", "shell", "station"):
+    done = 0
+    for style, scale in (("landed", 25), ("shophouse", 60)):
+        ks = [k for k, r in enumerate(rows) if r["style"] == style]
+        spot = lambda k: (rows[k]["e"], rows[k]["n"], np.log(max(rows[k]["g"].area, 4)) * scale)
+        seen, blank = [k for k in ks if rows[k]["roof"][3]], [k for k in ks if not rows[k]["roof"][3]]
+        if len(seen) <= 30 or not blank:
             continue
-        spot = lambda k: (rows[k]["e"], rows[k]["n"], np.log(max(rows[k]["g"].area, 4)) * (25 if style == "landed" else 60))
-        known = [k for k in ks if rows[k]["from"] == "OpenStreetMap storeys" and rows[k]["floors"] and not rows[k]["low"]]
-        ask = [k for k in ks if rows[k]["from"] == "usual height for this kind" and rows[k]["source"] == "osm"]
-        if len(known) < 30 or not ask:
-            continue
-        floors = np.array([rows[k]["floors"] for k in known], float)
-        d, i = cKDTree([spot(k) for k in known]).query([spot(k) for k in ask], k=8)
-        for k, far, near in zip(ask, d, i):
-            if far[0] > 600:
-                continue
-            o = np.argsort(floors[near])
-            w = np.cumsum(1 / (far[o] + 15))
-            n = floors[near][o][np.searchsorted(w, w[-1] / 2)]
-            r = rows[k]
-            r["floors"], r["h"], r["from"] = int(max(1, round(n))), float(max(1, n) * FLOOR.get(style, 3.4) + 1), NEAR
-            done[style] += 1
-        # roofs too: houses in one row have the same roof
-        seen = [k for k in ks if rows[k]["roof"][3]]
-        blank = [k for k in ks if not rows[k]["roof"][3]]
-        if style in ("landed", "shophouse") and len(seen) > 30 and blank:
-            d, i = cKDTree([spot(k) for k in seen]).query([spot(k) for k in blank], k=1)
-            for k, far, near in zip(blank, d, i):
-                if far < 45:
-                    a = rows[seen[near]]
-                    rows[k]["roof"] = (*a["roof"][:2], None, True)
-                    rows[k]["roof_rgb"] = rows[k]["roof_rgb"] or a["roof_rgb"]
-                    done["roofs"] += 1
+        d, i = cKDTree([spot(k) for k in seen]).query([spot(k) for k in blank], k=1)
+        for k, far, near in zip(blank, d, i):
+            if far < 45:
+                a = rows[seen[near]]
+                rows[k]["roof"] = (*a["roof"][:2], None, True)
+                rows[k]["roof_rgb"] = rows[k]["roof_rgb"] or a["roof_rgb"]
+                done += 1
     return done
+
+
+_HOMES = re.compile(r"\b(residences?|residency|suites|apartments?|condominium|mansions?|lofts?)\b", re.I)
+_HOTEL = re.compile(r"\b(hotel|hilton|marriott|hyatt|mercure|sheraton|ibis|inn)\b", re.I)
 _LANDED = ("house", "detached", "semidetached_house", "terrace", "bungalow", "villa", "residential;house", "cabin")
 _WORSHIP = ("temple", "church", "mosque", "cathedral", "chapel", "shrine", "religious", "monastery", "synagogue")
 
@@ -132,6 +113,29 @@ TOWERS = ("storage_tank", "gasometer", "silo", "tower", "chimney", "lighthouse",
 def number(text, default=None) -> float | None:
     m = re.search(r"\d+(?:\.\d+)?", text or "")
     return float(m.group()) if m else default
+
+
+TODAY = 2026.99
+SITE = "under construction: a guess of how far it is"
+
+
+def progress(t: dict) -> float:
+    """How much of a building under construction stands today. The frame is normally up about a year before a tower opens, and takes about two years."""
+    m = re.search(r"(20\d\d)(?:-Q([1-4])|-(\d\d))?", t.get("opening_date") or t.get("start_date") or t.get("construction:end_date") or "")
+    if not m:
+        return 0.5
+    opens = int(m.group(1)) + ((int(m.group(2)) - 0.5) / 4 if m.group(2) else (int(m.group(3)) - 0.5) / 12 if m.group(3) else 0.5)
+    return float(np.clip((TODAY - (opens - 2.9)) / 2.0, 0.08, 1.0))
+
+
+def tower_style(style: str, t: dict, floors: float | None, use: str | None) -> str:
+    """A tower on a mall is not a mall: flats, a hotel or offices, as its name and tags say."""
+    name = t.get("name:en") or t.get("name") or ""
+    if style == "office" and _HOMES.search(name):
+        return "condo"
+    if style == "mall" and (floors or 0) - (number(t.get("building:min_level")) or 0) >= 8:
+        return "hotel" if _HOTEL.search(name) else "condo" if _HOMES.search(name) or t.get("building:part") in ("apartments", "residential") or use == "homes" else "office"
+    return style
 
 
 def style_of(t: dict, area: float, floors: float | None, height: float | None, use: str | None) -> str:
@@ -176,7 +180,7 @@ def style_of(t: dict, area: float, floors: float | None, height: float | None, u
     if use == "homes":
         return "condo" if tall or area > 260 else "landed" if area > 40 else "small"
     if use == "shops":
-        return "office" if tall else "mall" if area > 3500 else "shophouse"
+        return "office" if tall else "mall" if area > 1500 else "shophouse"
     if use == "industry":
         return "factory"
     if use == "school":
@@ -264,7 +268,7 @@ def stand(rows: list[dict]) -> int:
     if not up:
         return 0
     a, b = shapely.STRtree(g).query(g[up], predicate="dwithin", distance=0.7)
-    under, held = defaultdict(float), set()
+    under, held, carry = defaultdict(float), set(), defaultdict(list)
     for x, y in zip(a.tolist(), b.tolist()):
         k = up[x]
         if y == k:
@@ -276,13 +280,21 @@ def stand(rows: list[dict]) -> int:
         shared = shapely.intersection(g[k], g[y]).area
         if high[y] >= low[k] - 1.5 and shared > min(0.06 * area[k], 80):
             under[k] = low[k]  # it stands on this one, perhaps together with others
-        elif shared > 0.25 * area[k]:
-            under[k] = max(under[k], min(high[y], low[k]))
+        elif shared > 0.03 * area[k]:
+            carry[k].append((min(high[y], low[k]), shared))
+    for k, below in carry.items():  # several towers can carry one deck together
+        for top, _ in below:
+            if top > under[k] and sum(s for h, s in below if h >= top - 4) > 0.25 * area[k]:
+                under[k] = top
     n = 0
     for k in up:
         if k not in held and low[k] - under[k] > 0.3:
+            if under[k] > 2.5 and high[k] - low[k] < 12 and rows[k]["from"] != "OpenStreetMap height":
+                rows[k]["h"] = float(high[k] - low[k] + under[k])  # a thin deck comes down as a whole
             rows[k]["low"] = round(under[k], 1) if under[k] > 2.5 else 0.0
             n += 1
+        if k not in held and area[k] < 60 and low[k] > 30 and under[k] <= 2.5:
+            rows[k]["lost"] = True  # the crown of a tower that is not on the map: a thin needle would be worse than nothing
     return n
 
 
@@ -362,7 +374,7 @@ def clear_tracks(con: sqlite3.Connection, tracks: dict[int, np.ndarray]) -> int:
 def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RAW, hide=None, shell=None) -> dict:
     """`hide`: protected places with nothing inside. `shell`: places where only a plain shape is kept."""
     osm = areas.read(("building", "building:part", "man_made"), lambda t: t.get("building", "no") != "no" or t.get("building:part", "no") not in ("no",)
-                     or t.get("man_made") in TOWERS, src)
+                     or t.get("man_made") in TOWERS and not structures.is_mast(t), src)
     # the big wheel is mapped as 29 upright slices: it is drawn as a wheel instead (structures.py)
     wheels = [shapely.box(*g.buffer(60).bounds) for t, g, _ in osm if t.get("attraction") == "big_wheel"]
     around = shapely.union_all(wheels) if wheels else shapely.Polygon()
@@ -370,7 +382,7 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
     for m in structures.NOTES["landmarks"]:
         place = areas.to_metres(shapely.Point(m["lon"], m["lat"])).buffer(m["radius"])
         osm = [(t, g, i) for t, g, i in osm if not (place.contains(g.centroid) and (number(t.get("height")) or 0) <= 30 and g.area < 1500)]
-    osm = [(t, g, i) for t, g, i in osm if g.area >= 6]
+    osm = [(t, g, i) for t, g, i in osm if g.area >= 6 and t.get("building") != "demolished"]
     shapes = np.array([g for _, g, _ in osm], dtype=object)
     on = shapely.intersects(land, shapely.centroid(shapes)) if shapely.prepare(land) is None else None
     osm = [o for o, k in zip(osm, on) if k]
@@ -458,7 +470,10 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
         a, b = wt.query(mid[parts], predicate="intersects")
         filled = np.bincount(b, weights=osm_area[parts[a]], minlength=len(whole))
         split = set(whole[filled > 0.6 * osm_area[whole]].tolist())
-        parent = {int(parts[x]): int(whole[y]) for x, y in zip(a, b)}
+        # a part under a canopy belongs to the building, not to the canopy, and inside a complex to the smallest building around it
+        parent = {}
+        for x, y in sorted(zip(a.tolist(), b.tolist()), key=lambda q: (osm[whole[q[1]]][0].get("building") in ("roof", "canopy", "bridge"), osm_area[whole[q[1]]])):
+            parent.setdefault(int(parts[x]), int(whole[y]))
         crown = defaultdict(list)  # building -> its parts, where the parts cover only some of it
         for x, y in zip(a, b):
             if whole[y] not in split:
@@ -483,6 +498,9 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
         if t.get("location") == "underground" or (number(t.get("layer"), 0) or 0) and t.get("layer", "").startswith("-"):
             how["underground, not shown"] += 1
             continue
+        site = t.get("building") == "construction"
+        if site:
+            t = {**t, "building": t.get("construction") if t.get("construction") not in (None, "yes", "building") else "yes"}
         floors, tall = number(t.get("building:levels")), number(t.get("height"))
         if floors and floors > 80:
             floors = None
@@ -492,6 +510,9 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
         use, gpr = (use_kind[j], ratio[j]) if j is not None else (None, 0.0)
         area = osm_area[k]
         style = style_of(t, area, floors, tall, use)
+        style = tower_style(style, t, floors, use)
+        if style == "condo" and (floors or 0) >= 7 and not t.get("name") and re.fullmatch(r"[1-9]\d\d[A-D]", t.get("addr:housenumber") or ""):
+            style = "hdb point" if area < 1000 else "hdb slab"  # a new HDB block that HDB's own list does not have yet: only HDB numbers its blocks 123A
         low = number(t.get("min_height")) or (number(t.get("building:min_level")) or 0) * FLOOR.get(style, 3.4)
         if tall:
             h_, came = tall, "OpenStreetMap height"
@@ -513,9 +534,16 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
             tops = [x for x in (top_of(osm[q][0], style) for q in crown[k]) if x]
             if tops and h_ >= max(tops) - 1 and min(tops) < h_ - 3:
                 h_, came = min(tops), came
+        if site and style != "roof":
+            done = progress(t)
+            h_, floors, came = max(3.0, h_ * done), max(1, round(floors * done)) if floors else None, SITE
+            if done < 0.97:
+                style, t = "carpark" if h_ > 9 else "factory", {**t, "building:colour": "#a7a6a1"}  # open floors of bare concrete
+            low = min(low, h_ * 0.3) if low else low
         if h_ <= low:
             h_ = low + 3
         add(t, g, t.get("addr:housenumber"), t.get("addr:street"), style, h_, floors, "osm", came, low)
+        rows[-1]["lot"] = j
 
     # ---- URA landmarks and campuses that neither source has
     have = shapely.STRtree(np.array([r["g"] for r in rows], dtype=object))
@@ -527,8 +555,17 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
         kind = ura[k]["properties"]["BLDG_TYPE"].strip()
         add({}, ura_shape[k], None, None, "hdb slab" if kind == "HDB" else "public", 36.6 if kind == "HDB" and ura_shape[k].area > 350 else 12, None, "ura", "usual height for this kind")
 
-    asked = ask_neighbours(rows)
+    table = storeys.Table(rows, use_kind, ratio, use_tree.geometries, storeys.unit_floors(src))
+    (WORK / "storeys_test.json").write_text(json.dumps(storeys.judge(table)), encoding="utf8")
+    asked = storeys.fill(rows, table, FLOOR, NEAR)
+    asked["roofs"] = copy_roofs(rows)
+    for r in rows:
+        if r["from"] == NEAR and r["style"] in ("mall", "shophouse") and r["floors"] >= 9:  # so high, it is an office tower
+            r["style"], r["h"] = "office", r["floors"] * FLOOR["office"] + 1
+    towers = published.apply(rows, src)
     stood = stand(rows)
+    how["crowns without a tower, not shown"] = sum(r.get("lost", False) for r in rows)
+    rows = [r for r in rows if not r.get("lost")]
 
     # ---- protected places
     hidden = 0
@@ -579,4 +616,4 @@ def load(con: sqlite3.Connection, ground, land, src: Path = CLIP, raw: Path = RA
                      round(float(max(y, 0.3)), 2), round(float(r["low"] or 0), 1), roof, int(r["year"]) if r["year"] else None, r["source"], roof_m, turn, r["wall_rgb"] if r["style"] != "shell" else None, r["roof_rgb"] if r["style"] != "shell" else None))
     con.executemany("INSERT INTO buildings (name, block_no, street, use, height_m, storeys, height_source, style, geom, base_m, low_m, roof, year, source, roof_m, roof_turn, wall_rgb, roof_rgb) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)", data)
     con.commit()
-    return {"buildings": len(data), "heights": how, "hdb": len(feats), "hdb linked to storeys": linked, "hidden": hidden, "plain shells": plain, "asked": asked, "styles": Counter(r["style"] for r, x in zip(rows, gone) if not x)}
+    return {"buildings": len(data), "heights": how, "hdb": len(feats), "hdb linked to storeys": linked, "hidden": hidden, "plain shells": plain, "asked": asked, "published": towers, "styles": Counter(r["style"] for r, x in zip(rows, gone) if not x)}

@@ -20,6 +20,8 @@
 | `ura_height.geojson` | Building height limits | 🔎 | data.gov.sg, URA Master Plan 2025 (needed in task 1.20) | Open Data Licence |
 | `dem/*.tif` | Ground height, 30 m grid | 32 MB and 12 MB ✔ | [Copernicus DEM GLO-30](https://registry.opendata.aws/copernicus-dem/) | Free to use, change and share with its credit notice ✔ |
 
+Two small lists are part of the project itself: `data/tall_buildings.csv` (heights and floors of the tallest buildings, from Wikipedia) and `data/hills.csv` (summits that OpenStreetMap does not have). Add a line to either and build again to correct a height.
+
 ### LTA layers to download ✔
 All are SHP files covering the whole island. Most were updated in September 2026.
 

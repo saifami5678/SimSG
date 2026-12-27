@@ -42,7 +42,7 @@ def gather(con: sqlite3.Connection, edges: list[Edge], paths: bool = True) -> tu
     for k, e in enumerate(edges):
         t = real_tunnel(e)
         lines.append(heights.Line(e.points, e.refs, 0 if e.tunnel and not t else e.layer, e.bridge, t, heights.ROAD, e.cls in ("service", "living_street"),
-                                  0.06 if e.cls in FAST else 0.10, soon=e.status != "open"))
+                                  0.06 if e.cls in FAST else 0.16 if e.cls == "service" else 0.10, soon=e.status != "open"))
         parts.append(Part(heights.ROAD, k))
     for i, line, st, layer, g, r, status in con.execute("SELECT id, line, structure, layer, geom3d, refs, status FROM rail_tracks WHERE structure != 'cable'"):
         p, refs = _line(g, r)
