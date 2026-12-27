@@ -120,7 +120,7 @@ export class Traffic {
         if (g < gap) [gap, ahead, person] = [g, human ? 0 : Math.max(0, v * turn), human];
       };
       if (c.ghost <= 0) for (const o of all) if (o !== c && Math.abs(o.x - c.x) + Math.abs(o.z - c.z) < 60) look(o.x, o.z, o.y, o.h, o.v, CARS[o.kind].long, CARS[o.kind].wide, false);
-      for (const b of blocks) look(b.x, b.z, b.y, b.h, b.v, b.long, b.wide, b.person);
+      for (const b of blocks) if (b.person || c.ghost <= 0) look(b.x, b.z, b.y, b.h, b.v, b.long, b.wide, b.person);
       const stop = this.stopAt(c, t, crossing);
       if (stop >= 0 && stop < gap) [gap, ahead, person] = [stop + 1.5, 0, false];
       // slow down for turns

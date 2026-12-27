@@ -7,13 +7,13 @@ import type { Block } from './traffic';
 import { board } from './rooms';
 import { BUS_LONG, busCoach, type Coach, trainCar, Vehicle } from './vehicles';
 import { clamp, luck } from '../sim/core';
-import { AMBER, light, RED } from '../sim/lights';
+import { AMBER, light, type Light, RED } from '../sim/lights';
 import { person } from '../sim/people';
 import { crowd, LINE_COLOUR, type Service, type Transit, type Trip, type Where } from '../sim/transit';
 import { Mesh, PlaneGeometry } from 'three';
 
 export interface CarAt { x: number; y: number; z: number; h: number; p: number }
-export interface Mover { key: string; trip: Trip; service: Service; at: Where; vehicle: Vehicle; cars: CarAt[]; side: number; open: number; rate: number; away: number; v: number }
+export interface Mover { key: string; trip: Trip; service: Service; at: Where; vehicle: Vehicle; cars: CarAt[]; side: number; open: number; rate: number; away: number; v: number; /** Seconds it has stood still behind something, or, below zero, seconds in which it squeezes past. */ stuck: number }
 
 const q = { x: 0, y: 0, z: 0 };
 const r = { x: 0, y: 0, z: 0 };
@@ -116,7 +116,7 @@ export class Movers {
         if (!m) {
           if (s.kind === 'bus' && this.list.size > 34) continue;
           const vehicle = this.build(s);
-          m = { key, trip, service: s, at: w, vehicle, cars: Array.from({ length: s.kind === 'bus' ? 1 : s.cars }, () => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })), side: 1, open: 0, rate: 1, away: 0, v: 0 };
+          m = { key, trip, service: s, at: w, vehicle, cars: Array.from({ length: s.kind === 'bus' ? 1 : s.cars }, () => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })), side: 1, open: 0, rate: 1, away: 0, v: 0, stuck: 0 };
           this.list.set(key, m);
           this.group.add(vehicle);
         }
@@ -141,9 +141,12 @@ export class Movers {
   private drive(m: Mover, dt: number, t: number, city: CityData, blocks: Block[]): void {
     const c = m.cars[0];
     let gap = 60;
+    let red = 60;
+    const free = m.stuck < 0; // nobody could move: this one goes first
     if (m.at.v > 0.2) {
       const [s, k] = [Math.sin(c.h), Math.cos(c.h)];
       for (const b of blocks) {
+        if (free && !b.person) continue;
         const [dx, dz] = [b.x - c.x, b.z - c.z];
         const f = dx * s - dz * k;
         if (f < 1 || f > 45 || Math.abs(b.y - c.y) > 3) continue;
@@ -152,19 +155,31 @@ export class Movers {
       }
       // buses queue behind each other at a stop
       for (const o of this.list.values()) {
-        if (o === m || o.service.kind !== 'bus') continue;
+        if (free || o === m || o.service.kind !== 'bus') continue;
         const [dx, dz] = [o.cars[0].x - c.x, o.cars[0].z - c.z];
         const f = dx * s - dz * k;
         if (f > 3 && f < 45 && Math.abs(dx * k + dz * s) < 2.4 && Math.abs(o.cars[0].y - c.y) < 3 && Math.cos(o.cars[0].h - c.h) > 0.5) gap = Math.min(gap, f - BUS_LONG + o.v * 0.8);
       }
+      // one pole can carry two lights: one for straight on, and one for turning right
+      const ahead = new Map<number, { f: number; l: Light }[]>();
       for (const g of city.near('signals', c, 50)) {
         const [dx, dz] = [g.x - c.x, g.z - c.z];
         const f = dx * s - dz * k;
         if (f < BUS_LONG / 2 - 1 || f > 48 || Math.abs(dx * k + dz * s) > 7 || Math.abs(g.y - c.y) > 3 || Math.cos(g.heading - c.h) < 0.7) continue;
-        const now = light(g.light, t);
-        if (now === RED || (now === AMBER && f > 22)) gap = Math.min(gap, f - BUS_LONG / 2 - 1.5);
+        ahead.set(g.light.junction, [...(ahead.get(g.light.junction) ?? []), { f, l: g.light }]);
+      }
+      for (const list of ahead.values()) {
+        list.sort((a, b) => a.l.phase - b.l.phase);
+        const right = angle(m.service.track.place(Math.min(m.service.track.length, m.at.m + list[0].f + 32), q), c.h) > 0.6;
+        const { f, l } = right ? list[list.length - 1] : list[0];
+        const now = light(l, t);
+        if (now === RED || (now === AMBER && f > 22)) red = Math.min(red, f - BUS_LONG / 2 - 1.5);
       }
     }
+    if (free) m.stuck = Math.min(0, m.stuck + dt);
+    else if (m.rate < 0.05 && gap < 3.5 && gap < red && m.key !== this.hold) m.stuck = m.stuck > 18 ? -7 : m.stuck + dt;
+    else m.stuck = Math.max(0, m.stuck - dt);
+    gap = Math.min(gap, red);
     const safe = Math.sqrt(2 * 1.7 * Math.max(0, gap - 2.2));
     const late = this.transit.late.get(m.key) ?? 0;
     const want = m.key === this.hold ? 0 : m.at.v > safe ? safe / m.at.v : late > 45 && gap > 30 ? 1.12 : 1;
@@ -177,7 +192,7 @@ export class Movers {
   make(s: Service): Mover {
     const vehicle = this.build(s);
     this.group.add(vehicle);
-    return { key: 'mine', trip: { service: s, dep: 0, n: 1 }, service: s, at: { m: 0, v: 0, at: -1, next: 0, doors: 0 }, vehicle, cars: [{ x: 0, y: 0, z: 0, h: 0, p: 0 }], side: -1, open: 0, rate: 1, away: 0, v: 0 };
+    return { key: 'mine', trip: { service: s, dep: 0, n: 1 }, service: s, at: { m: 0, v: 0, at: -1, next: 0, doors: 0 }, vehicle, cars: [{ x: 0, y: 0, z: 0, h: 0, p: 0 }], side: -1, open: 0, rate: 1, away: 0, v: 0, stuck: 0 };
   }
   set(m: Mover, dt: number): void {
     this.place(m, dt);

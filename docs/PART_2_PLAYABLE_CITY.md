@@ -249,7 +249,7 @@ Build each one fully before starting the next:
 
 ## G. Prove it
 
-### [~] 2.30 "A day in Singapore" 🚩 Gate 2B
+### [x] 2.30 "A day in Singapore" 🚩 Gate 2B
 Run this as an automatic test, **then play it yourself**:
 
 1. Wake at home, shower, check the phone.

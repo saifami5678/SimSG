@@ -141,7 +141,11 @@ globalThis.bot = {
       }
       return false;
     }, 2400);
-    if (!ok) throw new Error(`Bus ${service.line} did not come`);
+    if (!ok) {
+      const seen = [...g.movers.list.values()].filter((m) => m.service.kind === 'bus' && m.service.line === service.line).map((m) => ({ stop: m.at.at, next: m.at.next, open: +m.open.toFixed(2), away: Math.round(m.away), v: +m.v.toFixed(1), k: m.trip.k }));
+      const due = g.play.transit.arrivals('bus', service.stops[a].place, g.clock.t, 9).map((q) => `${q.service.line} ${Math.round(q.eta - g.clock.t)} s`);
+      throw new Error(`Bus ${service.line} did not come. I stand ${Math.hypot(stop.x - g.me.x, stop.z - g.me.z).toFixed(1)} m from the stop. Buses: ${JSON.stringify(seen)}. Due: ${due.join(', ')}`);
+    }
     await this.run(0.4);
     if (!this.use(/^Board bus/)) throw new Error(`No bus prompt: "${this.prompt()}" ${g.spot.at} me ${[g.me.x, g.me.y, g.me.z].map((v) => v.toFixed(1))} ${JSON.stringify([...g.movers.list.values()].filter((m) => m.service.line === service.line).map((m) => [m.at, m.open, m.cars[0], m.side]))}`);
     await this.run(0.4);

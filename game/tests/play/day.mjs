@@ -1,5 +1,5 @@
 // "A day in Singapore": plays one full day in the finished page, step by step, and checks every cent.
-// Run: node tests/play/day.mjs path/to/index.html [times]
+// Run: node tests/play/day.mjs path/to/index.html [times] [first]
 import { chromium } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -9,7 +9,8 @@ const times = Number(process.argv[3] ?? 1);
 const exe = process.env.CHROME;
 const browser = await chromium.launch({ executablePath: exe || undefined, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
 let bad = 0;
-for (let run = 0; run < times; run++) {
+const first = Number(process.argv[4] ?? 0);
+for (let run = first; run < first + times; run++) {
   const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
   const errors = [];
   page.on('pageerror', (e) => errors.push(String(e.stack ?? e).slice(0, 700)));
@@ -29,7 +30,7 @@ for (let run = 0; run < times; run++) {
       return false;
     }
   };
-  console.log(`Day ${run + 1} of ${times}`);
+  console.log(`Day ${run + 1} of ${first + times}`);
   await step('1. Wake up at home and shower', async (seed) => {
     const g = simsg.game;
     await g.begin({ name: 'Test', look: { who: 1, tint: 0.4, size: 1 }, job: simsg.jobs[1] });

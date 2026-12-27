@@ -14,7 +14,8 @@ export interface Signal { x: number; y: number; z: number; heading: number; ligh
 export interface Cell { key: string; lanes: Lane[]; links: Link[]; doors: Door[]; signals: Signal[]; cross: Cross[] }
 
 /** How much longer each kind of way feels: footway, steps, cycle path, track, small street, main road, lift, link, station. */
-export const FEEL = [1, 1.6, 1.1, 1.2, 1.25, 2.6, 1, 1, 1];
+/** The ways inside a station are only straight lines to its middle. Nobody can walk along them outdoors, so they are the very last choice. */
+export const FEEL = [1, 1.6, 1.1, 1.2, 1.25, 2.6, 1, 1, 40];
 const DM = 0.1;
 
 /** Turn one tile file into objects. */
@@ -139,7 +140,7 @@ export class CityData {
     let best: { link: Link; d: number; gap: number } | null = null;
     let score = r;
     for (const l of this.near('links', p, r)) {
-      if (l.kind === 6 || !ok(l)) continue;
+      if (l.kind === 6 || l.kind === 8 || !ok(l)) continue;
       const t = l.track.p;
       if (Math.hypot(t[0] - p.x, t[2] - p.z) - l.track.length > score) continue;
       const n = l.track.nearest(p.x, p.z);

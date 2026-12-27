@@ -24,7 +24,7 @@ The tests ran in a browser without a graphics card. Nobody has measured the spee
 | 2.14 Train interiors | ✅ | Seats, poles, line map, next station, the real city outside |
 | 2.15 Stations | 🟡 | Gates, escalators, platform doors, displays, announcements. The halls are drawn by rule, not from real floor plans |
 | 2.16 Riding the MRT | ✅ | Tap in, ride, change, tap out, with the right fare |
-| 2.17 Buses | 🟡 | All 802 route directions run on their real roads and can be late. **The minutes between buses are estimates.** No bendy buses |
+| 2.17 Buses | 🟡 | 801 of 802 route directions follow their real roads without a break, and buses can be late. About 700 buses in five places drove 20 minutes of rush hour without a jam. **The minutes between buses are estimates.** No bendy buses |
 | 2.18 Taking a bus | ✅ | Tap, sit, upper deck, bell, tap out. Forgetting to tap out costs the full fare |
 | 2.19 Fares | ✅ | The official fare table of the date in REFERENCE.md, with transfers and the early discount |
 | 2.20 to 2.24 The phone | ✅ | 21 apps, battery, calls, dark mode. Every button was pressed by a test |
@@ -33,7 +33,7 @@ The tests ran in a browser without a graphics card. Nobody has measured the spee
 | 2.27 Shops | 🟡 | Food, groceries, clothes, electronics, clinic, cinema, gym and more. Stock never runs out |
 | 2.28 Bills and home | ✅ | Rent, utilities, phone, insurance, savings, card, loan, car costs |
 | 2.29 Needs | ✅ | Food, water, sleep, washing, mood, health. Can be made easier |
-| 2.30 A day in Singapore | ✅ | The nine steps passed on 6 days in a row. The plan asked for 10. In earlier runs the test player sometimes got stuck on a footpath |
+| 2.30 A day in Singapore | ✅ | The nine steps passed 10 times in a row, and every cent was accounted for |
 
 ## Part 3: realism
 

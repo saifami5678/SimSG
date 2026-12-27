@@ -113,6 +113,28 @@ await step('driving: a shared car, 400 m along the road', async () => {
   if (m < 150) throw new Error(`Only ${m.toFixed(0)} m`);
   return `${m.toFixed(0)} m, ${bot.toast()}, fines: ${g.life.points} points`;
 });
+await step('buses: twenty minutes of rush hour at five places without a jam', async () => {
+  const g = simsg.game;
+  await leave();
+  let worst = 0; let seen = 0; const where = [];
+  for (const [name, x, z] of [['Raffles Place', 207, 370], ['Orchard', -1708, -1684], ['Bishan', -285, -7056], ['Tampines', 11400, -8850], ['Jurong East', -10800, -7330]]) {
+    day(4, 17.9); await g.arrive({ x, z }); await bot.run(1);
+    const still = new Map();
+    for (let i = 0; i < 24000; i++) {
+      g.step(0.05);
+      if (i % 40 === 0) await new Promise((r) => setTimeout(r, 0));
+      if (i % 20) continue;
+      for (const m of g.movers.list.values()) if (m.service.kind === 'bus') {
+        if (!still.has(m.key)) { still.set(m.key, 0); seen++; }
+        const s = m.at.at < 0 && m.v < 0.1 ? still.get(m.key) + 1 : 0;
+        still.set(m.key, s);
+        if (s > worst) { worst = s; where[0] = `${name}, bus ${m.service.line}`; }
+      }
+    }
+  }
+  if (worst > 240) throw new Error(`A bus stood still for ${worst} s: ${where[0]}`);
+  return `${seen} buses, longest wait ${worst} s (${where[0]})`;
+});
 await step('captain: drive a bus to three stops', async () => {
   const g = simsg.game;
   g.life.job = simsg.jobs[4];

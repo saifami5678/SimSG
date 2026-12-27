@@ -33,6 +33,7 @@
 | 27 Dec 2026 | Parts 2 and 3, first playable version | The game in the browser: trains, buses, driving, phone, money, five jobs, 20 friends, weather, day and night | What works and what is missing: [game_audit.md](game_audit.md) |
 | 27 Dec 2026 | 1.20 again | Buildings checked for exact shapes and heights | Unknown heights now come from similar neighbours, tested on known ones. Mapped roof shapes, colours and building parts are drawn. 8 HDB street codes had the wrong street, which gave about 80 blocks another block's storeys: found by distance and corrected. Numbers: [buildings.md](buildings.md) |
 | 27 Dec 2026 | 1.20 again | Overlapping outlines from two sources | A wall is no longer drawn twice in the same place. Towers whose lower floors are not mapped now reach the ground |
+| 27 Dec 2026 | 2.7, 2.17 | Two faults found by playing ten days in a row | Buses waited for ever at junctions with a separate light for turning right. Walking directions could lead through the inside of a station. Both are fixed, and the ten days pass |
 
 ## Decisions
 
