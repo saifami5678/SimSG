@@ -4,7 +4,7 @@ Walk every street of Singapore, ride the MRT and the buses, use a working phone,
 
 ## Play it on this computer
 
-1. On the GitHub page, press the green **Code** button, then **Download ZIP** (about 145 MB).
+1. On the GitHub page, press the green **Code** button, then **Download ZIP** (about 120 MB).
 2. **Unzip it completely.** In Windows: right-click the file, then *Extract All*.
 3. Double-click **`index.html`**.
 
