@@ -16,7 +16,7 @@ const PRIVATE = /hawkers' street|happy hawkers|tangs|kim san leng|meng soon|^sg 
 export function setup(bin: Tile, busLines: Float32Array[], busList: [string, number, number, number][]): Play {
   const m = bin.meta as {
     stations: [string, string, string, string, string, number, number, string, number][]; exits: [number, string, number, number, number][]; platforms: [number, string, number, number, number, number, number, string, string][];
-    trains: { line: string; name: string; stops: [number, number, number, number][] }[]; stops: [string, string, string, number, number, number][]; placeNames: string[]; placeKinds: string[];
+    trains: { line: string; name: string; stops: [number, number, number, number][] }[]; stops: [string, string, string, number, number, number][]; placeNames: string[]; placeKinds: string[]; operators?: Record<string, string>;
   };
   const stations: Station[] = m.stations.map((s) => ({ code: s[0], codes: s[0].split(';'), name: s[1], zh: s[2], ms: s[3], ta: s[4], x: s[5], z: s[6], layout: s[7], open: !!s[8], exits: [], platforms: [] }));
   for (const [i, label, x, y, z] of m.exits) stations[i].exits.push({ label, x, y, z });
@@ -52,7 +52,7 @@ export function setup(bin: Tile, busLines: Float32Array[], busList: [string, num
     at += count[k];
     if (list.length < 2) return;
     const to = stops[list[list.length - 1].place].name;
-    services.push(makeService({ id: 1000 + k, kind: 'bus', line: name, name: `Bus ${name}`, to: list[0].place === list[list.length - 1].place ? `${to} (loop)` : to, dir, track: new Track(busLines[k]), stops: list }));
+    services.push(makeService({ id: 1000 + k, kind: 'bus', line: name, name: `Bus ${name}`, to: list[0].place === list[list.length - 1].place ? `${to} (loop)` : to, dir, track: new Track(busLines[k]), stops: list, by: m.operators?.[name] }));
   });
   const [pk, xz, pn, has, shops] = [bin.get('placeKind'), bin.get('placeXZ'), bin.get('placeName'), bin.get('placeHas'), bin.get('placeShops')];
   const places: Spot[] = Array.from(pk, (k, i) => ({ id: i, kind: m.placeKinds[k], x: xz[i * 2] / 10, z: xz[i * 2 + 1] / 10, name: PRIVATE.test(m.placeNames[pn[i]] ?? '') ? '' : (m.placeNames[pn[i]] ?? ''), has: has[i] ?? 0, shops: shops[i] ?? 0 }))

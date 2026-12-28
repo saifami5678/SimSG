@@ -38,6 +38,10 @@
 | 28 Dec 2026 | 1.20 again | Published heights for the tallest towers, a better method for unknown storeys, and building sites | A harder and fairer test than before: about 59% of the unknown buildings should be exactly right and 87% within one storey (49% and 83% before). The 88% given for houses on 27 December came from a test that was too easy. Numbers: [buildings.md](buildings.md) |
 | 28 Dec 2026 | 1.20 again | Faults found by looking at the tallest shapes | Towers that took the kind of the canopy next to them, decks that reached the ground, radio masts drawn as solid blocks, and unfinished buildings drawn as finished. All fixed |
 | 28 Dec 2026 | 3.7, part | Forests keep their height and shape in the distance | Compared in pictures from Bukit Timah, MacRitchie and Mount Faber |
+| 28 Dec 2026 | 3.12, part | Buildings open: rooms, stairs, lifts and furniture inside the real outlines | 14,811 of 14,835 buildings in 24 random places open. In 224 of 231 a person gets from the street through the door and up the stairs. Numbers: [interiors.md](interiors.md) |
+| 28 Dec 2026 | 1.13, 1.26 again | Roads and houses stay in the distance | Far roads have their real width, asphalt, lines, haze and the sides of bridges. All buildings above 30 m² are drawn far away, with their roof colour: before, those below 9 m were left out. Compared in pictures before and after, on Low and Medium |
+| 28 Dec 2026 | 1.22 again | 222,921 pieces of fences, garden walls, gates, hedges and barriers | Mapped ones from OpenStreetMap, the walls of houses along URA's plots, fences along mapped estates. Open wherever a road or a path goes through. Four new tests |
+| 28 Dec 2026 | 3.25, part | Cars and buses by LTA's numbers for 2025 | A test draws 20,000 cars and finds LTA's shares again |
 
 ## Decisions
 
@@ -51,4 +55,6 @@
 - **A road that only LTA lists is trusted unless something stands there.** If OpenStreetMap shows a building or a construction site on that spot today, the road is left out and listed.
 - **Speed limit and no-entry signs are placed by rule** from the limits and one-way roads on the map, because LTA's sign layer is not in its big ZIP.
 - **The working files are not copied to this PC.** `data/work/` is about 1 GB and OneDrive would upload all of it. `python -m pipeline build` makes it again from `data/raw/` in about 20 minutes.
+- **Makes of cars and buses are told in words only.** The bodies are this project's own shapes, without badges, because the designs and marks belong to their makers.
+- **The rooms inside buildings are made while you play.** They follow from the outline and a number, so they are the same at every visit and need no space in the download.
 - **The map viewer has rides.** Trains and buses belong to Part 2, but riding along the lines is the quickest way to see whether the tracks and roads are right.

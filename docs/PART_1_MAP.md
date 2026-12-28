@@ -221,6 +221,8 @@
 **Done when:** the pilot shows Bishan–Ang Mo Kio Park clearly, and trees never stand on a road, track or path.
 
 ### [x] 1.22 Street furniture
+*(Since 28 December also 4,800 fences, 35,000 garden gates, 2,200 car park barriers, garden walls and hedges, from OpenStreetMap and URA's plots.)*
+
 *(Done: 126,916 lamp posts, exactly LTA's count, signals, railings, bollards, gantries, control boxes, benches, bins, post boxes, vending machines, and 29,869 name signs. LTA's traffic sign layer is not in the big ZIP, so speed limit and no-entry signs are placed by rule, from the limits and one-way roads on the map.)*
 
 1. Place lamp posts, signs, railings, bollards, guard rails, ERP gantries and traffic lights from the LTA layers.

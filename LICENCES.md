@@ -64,6 +64,13 @@ The program code in `game/` and `pipeline/` was written for this project. The ma
 - Source: https://github.com/microsoft/Microsoft-Rocketbox
 - Note: 27 people and 7 movements, made smaller for the browser. Clothes are recoloured. The licence text is in tools/people/ROCKETBOX_LICENSE.md.
 
+## LTA Annual Vehicle Statistics 2025: cars, buses and goods vehicles by make
+
+- Licence: Singapore Open Data Licence (the same tables are on data.gov.sg)
+- Credit: Vehicle numbers by make: Land Transport Authority, Annual Vehicle Statistics 2025.
+- Source: https://www.lta.gov.sg/content/ltagov/en/who_we_are/statistics_and_publications/statistics.html
+- Note: Tables MVP01-6 and MVP01-11. Only the numbers and the names of the makes are used, as words. The shapes of the cars and buses are this project's own, without badges. This project has no link to any of these makers.
+
 ## Public Transport Council: bus and train fares from 26 December 2026
 
 - Licence: Public facts (a fare table)

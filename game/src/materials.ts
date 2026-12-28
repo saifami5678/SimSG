@@ -1,5 +1,5 @@
 /** The few materials that draw the whole city. */
-import { Color, type DataTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Vector3, Vector4, type WebGLProgramParametersWithUniforms } from 'three';
+import { AddEquation, Color, CustomBlending, type DataTexture, DoubleSide, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Vector3, Vector4, type WebGLProgramParametersWithUniforms, OneFactor, ZeroFactor } from 'three';
 import { HOUSES } from './look';
 
 export const SKY = new Color(0xb9d3e0);
@@ -8,10 +8,13 @@ export const SUN = new Vector3(-0.45, 0.8, 0.4).normalize();
 
 /** Things that change with the hour and the weather. The map viewer leaves them at a dry noon. */
 export const mood = { uNight: { value: 0 }, uHour: { value: 12 }, uWet: { value: 0 }, uAir: { value: new Color(0xb9d3e0) }, uGrain: { value: 0 }, uTime: { value: 0 }, uWind: { value: 0 }, /** Light of the sun and of the sky, for things that work out their own light. */ uSunC: { value: new Color(0.5, 0.5, 0.5) }, uSkyC: { value: new Color(0.62, 0.62, 0.62) }, uSunAt: { value: SUN.clone() }, uFogM: { value: 60000 },
-  /** Where platform doors stand open: x, height, z, half width. */ uGate: { value: Array.from({ length: 24 }, () => new Vector4()) }, uGates: { value: 0 } };
+  /** Where platform doors stand open: x, height, z, half width. */ uGate: { value: Array.from({ length: 24 }, () => new Vector4()) }, uGates: { value: 0 },
+  /** Where the player is, on foot or in a car: gates open for them. */ uYou: { value: new Vector3(1e6, 0, 1e6) },
+  /** Light of the lamps indoors. */ uRoom: { value: 0.12 },
+  /** Where the land is cut away under open buildings: a small picture, and its corner x and z, its size, and whether it is used. */ uPit: { value: null as DataTexture | null }, uPitAt: { value: new Vector4(0, 0, 1, 0) } };
 
 /** Fine grain close to the eye, and wet floors that mirror the sky. */
-export function real(m: MeshLambertMaterial, water = false): MeshLambertMaterial {
+export function real(m: MeshLambertMaterial, water = false, land = false): MeshLambertMaterial {
   m.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
     Object.assign(s.uniforms, mood);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vSpot;').replace('#include <project_vertex>', `#include <project_vertex>
@@ -22,10 +25,14 @@ export function real(m: MeshLambertMaterial, water = false): MeshLambertMaterial
   vSpot = (modelMatrix * w).xyz; }`);
     s.fragmentShader = s.fragmentShader
       .replace('#include <common>', `#include <common>
-varying vec3 vSpot; uniform float uWet; uniform vec3 uAir; uniform float uGrain; uniform float uTime; uniform float uNight; uniform vec4 uGate[24]; uniform int uGates; uniform vec3 uSunAt; uniform vec3 uSunC;
+varying vec3 vSpot; uniform float uWet; uniform vec3 uAir; uniform float uGrain; uniform float uTime; uniform float uNight; uniform vec4 uGate[24]; uniform int uGates; uniform vec3 uSunAt; uniform vec3 uSunC;${land ? '\nuniform sampler2D uPit; uniform vec4 uPitAt;' : ''}
 float chance(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x); }
 float soft(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(chance(i), chance(i + vec2(1.0, 0.0)), f.x), mix(chance(i + vec2(0.0, 1.0)), chance(i + vec2(1.0, 1.0)), f.x), f.y); }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
+${land ? `if (uPitAt.w > 0.5) {
+  vec2 q = (vSpot.xz - uPitAt.xy) / uPitAt.z;
+  if (q.x > 0.0 && q.y > 0.0 && q.x < 1.0 && q.y < 1.0 && texture2D(uPit, q).r > 0.5) discard;
+}` : ''}
 for (int i = 0; i < uGates; i++) {
   vec3 d = vSpot - uGate[i].xyz;
   if (d.y > 0.03 && d.y < 2.6 && dot(d.xz, d.xz) < uGate[i].w * uGate[i].w) discard;
@@ -70,7 +77,7 @@ export const solid = real(new MeshLambertMaterial({ vertexColors: true }));
 export const under = real(new MeshLambertMaterial({ vertexColors: true, side: DoubleSide }));
 export const waterMaterial = real(new MeshLambertMaterial({ color: 0x7fb0bd }), true);
 
-export const ground = (map: DataTexture): MeshLambertMaterial => real(new MeshLambertMaterial({ map }));
+export const ground = (map: DataTexture): MeshLambertMaterial => real(new MeshLambertMaterial({ map }), false, true);
 
 /** Paint on the road. Dashes are cut out in the shader: extra = metres along the line, dash, dash + gap. */
 export const paint = new MeshLambertMaterial({ vertexColors: true, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: DoubleSide });
@@ -79,6 +86,58 @@ paint.onBeforeCompile = (s) => {
   s.fragmentShader = s.fragmentShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vDash;')
     .replace('#include <color_fragment>', '#include <color_fragment>\nif (vDash.z > vDash.y + 0.001 && mod(vDash.x, vDash.z) > vDash.y) discard;');
+};
+
+/** Railings, wire fences, bars and gates. extra = metres along, metres above the foot, what it is (RAIL in build.ts) + luck, whole length. Gates slide away and booms go up when the player comes near. */
+export const rails = new MeshLambertMaterial({ vertexColors: true, side: DoubleSide, alphaToCoverage: true, blending: CustomBlending, blendEquation: AddEquation, blendSrc: OneFactor, blendDst: ZeroFactor, blendSrcAlpha: ZeroFactor, blendDstAlpha: OneFactor });
+rails.onBeforeCompile = (s: WebGLProgramParametersWithUniforms) => {
+  s.uniforms.uYou = mood.uYou;
+  s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 extra;\nuniform vec3 uYou;\nvarying vec4 vBar;')
+    .replace('#include <begin_vertex>', `#include <begin_vertex>
+vBar = extra;
+float what = floor(extra.z);
+if (what > 2.5 && what < 4.5) {
+  vec3 way = normalize(vec3(-normal.z, 0.0, normal.x)); // along the gate
+  vec3 foot = (modelMatrix * vec4(position - way * extra.x, 1.0)).xyz;
+  vec3 middle = foot + way * extra.w * 0.5;
+  float near = 1.0 - smoothstep(extra.w * 0.5 + 1.6, extra.w * 0.5 + (what > 3.5 ? 7.0 : 3.4), distance(middle.xz, uYou.xz) + abs(middle.y - uYou.y) * 0.8);
+  if (what < 3.5) transformed += way * near * (extra.w - 0.25);
+  else {
+    float a = near * 1.4, up = extra.y - 0.9;
+    transformed += way * (extra.x * (cos(a) - 1.0) - up * sin(a)) + vec3(0.0, extra.x * sin(a) + up * (cos(a) - 1.0), 0.0);
+  }
+}`);
+  s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+varying vec4 vBar;
+/** How much of a pixel is covered by bars of this width that come every \`step\` metres. */
+float comb(float at, float every, float wide, float px) {
+  float d = abs(fract(at / every + 0.5) - 0.5) * every;
+  float sharp = 1.0 - smoothstep(wide * 0.5 - px * 0.5, wide * 0.5 + px * 0.5, d);
+  return mix(sharp, wide / every, smoothstep(every * 0.35, every * 0.8, px));
+}
+float beam(float at, float mid, float half_, float px) { return clamp((half_ + px * 0.5 - abs(at - mid)) / max(px, 0.001), 0.0, 1.0) * min(1.0, half_ * 2.0 / px + 0.15); }`)
+    .replace('#include <color_fragment>', `#include <color_fragment>
+{
+  float what = floor(vBar.z), luck = fract(vBar.z);
+  float px = max(fwidth(vBar.x), fwidth(vBar.y)), run = vBar.x, h = vBar.y;
+  float cover = 0.0;
+  if (what < 0.5) cover = max(max(beam(h, 0.99, 0.03, px), beam(h, 0.55, 0.02, px)), max(beam(h, 0.18, 0.02, px), comb(run, 2.4, 0.06, px)));
+  else if (what < 1.5) cover = max(max(beam(h, 2.26, 0.03, px), beam(h, 0.05, 0.03, px)), max(comb(run + h, 0.09, 0.011, px), comb(run - h, 0.09, 0.011, px)));
+  else if (what < 3.5) {
+    float top = what > 2.5 ? 1.66 : luck < 0.3 || h > 1.75 ? 1.9 : 1.56;
+    float low = what > 2.5 ? 0.12 : h < 0.5 ? 0.32 : 0.66;
+    float every = luck < 0.6 ? 0.13 : 0.19;
+    cover = max(max(beam(h, top, 0.03, px), beam(h, low, 0.03, px)), luck > 0.8 && what > 2.5 ? comb(h, 0.17, 0.12, px) : comb(run, every, 0.03, px));
+    if (what > 2.5) cover = max(cover, max(1.0 - smoothstep(0.05, 0.05 + px, min(run, vBar.w - run)), 1.0 - smoothstep(0.02, 0.02 + px, abs(run - vBar.w * 0.5))));
+  } else if (what < 4.5) {
+    cover = 1.0;
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.6, 0.06, 0.04), step(0.5, fract(run / 0.9)));
+  } else if (what < 5.5) cover = max(comb(run, 0.12, 0.008, px), comb(h, 0.12, 0.008, px)) + 0.06;
+  else cover = max(clamp((h - 0.42) / max(px, 0.02), 0.0, 1.0), comb(run, 4.0, 0.12, px));
+  if (what > 5.5 && h > 0.42) diffuseColor.rgb *= 0.8 + 0.3 * abs(sin((h - 0.42) * 17.0));
+  if (cover < 0.02) discard;
+  diffuseColor.a = cover;
+}`);
 };
 
 /** Walls with windows. The pattern comes from the style of the building, so no pictures are needed. */

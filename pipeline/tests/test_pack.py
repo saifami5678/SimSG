@@ -14,7 +14,7 @@ def add_road(con, name, kind, pts, tunnel=0):
 
 def read(path):
     raw = gzip.decompress(path.read_bytes())
-    assert raw[:4] == b"SGM2"
+    assert raw[:4] == b"SGM3"
     n = struct.unpack("<I", raw[4:8])[0]
     head, body = json.loads(raw[8:8 + n]), raw[8 + n:]
     lines = []
@@ -33,7 +33,7 @@ def read(path):
                     return v
         for _ in range(count):
             name, style, flags, k = vi(), body[i], body[i + 1], None
-            i += 2
+            i += 3
             k = vi()
             d = np.array([vi() for _ in range(3 * k)])
             d = (d >> 1) ^ -(d & 1)
@@ -53,7 +53,7 @@ def test_what_goes_in_comes_out(tmp_path):
     assert len(long) >= 3 and all(r[0] == "Long Road" and r[2] == viewer_pack.TUNNEL and r[3] == viewer_pack.FAR for r in long)
     assert sum(np.hypot(*np.diff(r[4], axis=0).T).sum() for r in long) == pytest.approx(np.hypot(13000, 40.3), abs=0.5)
     small = next(r for r in lines if r[1] == 7)
-    assert small[0] is None and small[3] == viewer_pack.NEAR and small[4] == pytest.approx(np.array([(10, 10), (12, 10)]), abs=0.11)
+    assert small[0] is None and small[3] == viewer_pack.SMALL and small[4] == pytest.approx(np.array([(10, 10), (12, 10)]), abs=0.11)
     [(name, _, _, across, km)] = head["streets"]
     assert name == "Long Road" and across == 13010 and km == pytest.approx(13.06, abs=0.01)
     assert head["counts"]["roads"] == 3 and head["coast"] == []

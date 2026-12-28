@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import points from '../../shared/geo_points.json';
 import preview from '../data/preview.json';
 import { tileCorner, tileOf, toLonLat, toWorld } from '../src/geo';
-import { FAR, MapFile, MIDDLE, NEAR, STYLES, TUNNEL } from '../src/network';
+import { FAR, MapFile, MIDDLE, SMALL, STYLES, TUNNEL } from '../src/network';
 import { Vector3 } from 'three';
 import { build, type MarkStyle } from '../src/build';
 import { Mesher } from '../src/mesher';
@@ -90,7 +90,7 @@ describe('map file (tasks 1.7 and 1.14)', () => {
   it('keeps unnamed roads and tunnels', () => {
     const u = parts.filter((p) => p.name === null);
     expect(u).toHaveLength(1);
-    expect(u[0]).toMatchObject({ group: NEAR, style: 7, flags: TUNNEL });
+    expect(u[0]).toMatchObject({ group: SMALL, style: 7, flags: TUNNEL });
   });
   it('refuses a damaged file', () => expect(() => new MapFile(new Uint8Array(20))).toThrow());
   it('has a style for every number the pipeline can write', () => {

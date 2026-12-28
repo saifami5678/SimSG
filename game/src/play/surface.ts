@@ -4,12 +4,13 @@ import type { City, Loaded } from '../city';
 import { ORIGIN_E, ORIGIN_N } from '../geo';
 import { DECK_MARK } from '../build';
 import { CORE, deck, POST } from '../deck';
-import { HOUSES } from '../look';
+import { BARRIER, HOUSES } from '../look';
 import { UNIT } from '../tilefile';
+import type { Interiors } from './interiors';
 
 const CELL = 5;
 const N = 100;
-interface Grid { first: Uint32Array; list: Uint32Array; corners: Float32Array; walls: Map<number, number[]>; wall: Float32Array }
+interface Grid { first: Uint32Array; list: Uint32Array; corners: Float32Array; walls: Map<number, number[]>; wall: Float32Array; /** Numbers from here on are fences and garden walls. */ houseWalls: number; /** The building that each wall belongs to. */ owner: number[] }
 export interface Wall { x0: number; z0: number; x1: number; z1: number; low: number; high: number }
 
 /** Sort every triangle that faces up into squares of 5 m. */
@@ -48,11 +49,14 @@ function gridOf(t: Loaded): Grid {
 
   // walls of buildings
   const wall: number[] = [];
+  const owner: number[] = [];
+  let own = -1;
   const walls = new Map<number, number[]>();
   const decks: Record<number, Float64Array[]> = {};
   const [p, size, of, base, low, high, style] = ['house', 'houseRing', 'houseRingOf', 'houseBase', 'houseLow', 'houseHigh', 'houseStyle'].map((k) => t.tile.get(k));
   const put = (x0: number, z0: number, x1: number, z1: number, a: number, b: number) => {
     const i = wall.push(x0, z0, x1, z1, a, b) - 6;
+    owner.push(own);
     const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, z1 - z0) / 4));
     const seen = new Set<number>();
     for (let s = 0; s <= n; s++) {
@@ -66,6 +70,7 @@ function gridOf(t: Loaded): Grid {
   };
   for (let r = 0, k = 0; r < size.length; k += size[r++]) {
     const b = of[r];
+    own = b;
     const g = base[b] * UNIT;
     const look = HOUSES[style[b]];
     if (look?.name === 'Canopy') continue;
@@ -76,6 +81,7 @@ function gridOf(t: Loaded): Grid {
       put(p[u * 2] * UNIT, -p[u * 2 + 1] * UNIT, p[v * 2] * UNIT, -p[v * 2 + 1] * UNIT, low[b] ? g + low[b] / 10 : open ? g + look.open : g - 3, g + high[b] / 10);
     }
   }
+  own = -1; // the columns stay when a block is opened
   for (const [b, rings] of Object.entries(decks)) {
     const g = base[+b] * UNIT;
     const d = deck(rings);
@@ -89,17 +95,23 @@ function gridOf(t: Loaded): Grid {
   }
   // fences and walls beside paths
   const [line, ls, lk] = [t.tile.get('line'), t.tile.get('lineSize'), t.tile.get('lineKind')];
-  for (let i = 0, k = 0; i < ls.length; k += ls[i++]) if (lk[i] === 3 || lk[i] === 6) for (let j = 0; j + 1 < ls[i]; j++) {
-    const v = (n: number, q: number) => line[(k + n) * 3 + q] * UNIT;
-    put(v(j, 0), -v(j, 1), v(j + 1, 0), -v(j + 1, 1), v(j, 2) - 0.6, v(j, 2) + (lk[i] === 3 ? 1.1 : 2.3));
+  const houseWalls = wall.length;
+  for (let i = 0, k = 0; i < ls.length; k += ls[i++]) {
+    const tall = BARRIER[lk[i]];
+    if (tall) for (let j = 0; j + 1 < ls[i]; j++) {
+      const v = (n: number, q: number) => line[(k + n) * 3 + q] * UNIT;
+      put(v(j, 0), -v(j, 1), v(j + 1, 0), -v(j + 1, 1), v(j, 2) - 0.6, v(j, 2) + tall);
+    }
   }
-  return { first: count, list, corners: c, walls, wall: new Float32Array(wall) };
+  return { first: count, list, corners: c, walls, wall: new Float32Array(wall), houseWalls, owner };
 }
 
 export class Surface {
   private readonly grids = new Map<Loaded, Grid>();
   /** Extra walls in world metres, for example platform edges. */
   extra: Wall[] = [];
+  /** Buildings that are open now: their floors and walls take the place of the closed shell. */
+  rooms: Interiors | null = null;
   constructor(private readonly city: City) {}
 
   private grid(x: number, z: number): [Loaded, Grid] | null {
@@ -112,11 +124,23 @@ export class Surface {
     }
     return [t, g];
   }
+  /** Get the tiles around ready, one at a time, because their buildings may reach over here. */
+  warm(x: number, z: number): void {
+    for (const [a, b] of [[-140, 0], [140, 0], [0, -140], [0, 140]]) {
+      const t = this.city.tiles.get(`${Math.floor((x + a + ORIGIN_E) / 500)}_${Math.floor((ORIGIN_N - z - b) / 500)}`);
+      if (t?.full && !this.grids.has(t)) return void this.grid(x + a, z + b);
+    }
+  }
   ready(x: number, z: number): boolean {
     return this.grid(x, z) !== null;
   }
   /** Height of the highest floor not above `y + step`, or null. */
   floor(x: number, y: number, z: number, step = 0.6): number | null {
+    const inside = this.rooms?.floor(x, y, z, step);
+    return inside === undefined ? this.ground(x, y, z, step) : inside;
+  }
+  /** The same outdoors, as if no building were open. */
+  ground(x: number, y: number, z: number, step = 0.6): number | null {
     const f = this.grid(x, z);
     if (!f) return null;
     const [t, g] = f;
@@ -138,12 +162,13 @@ export class Surface {
   }
   /** Is there something overhead, such as a roof, a bridge or a building? */
   roof(x: number, y: number, z: number): boolean {
+    if (this.rooms?.floor(x, y, z, 0.6) !== undefined) return true;
     const top = this.floor(x, 1e4, z, 0);
     return top !== null && top > y + 2;
   }
   /** Height of the ground for something that rolls or walks along a line of the network, whose own heights are a little coarse. */
   settle(x: number, y: number, z: number): number {
-    const f = this.floor(x, y, z, 0.9);
+    const f = this.ground(x, y, z, 0.9);
     return f === null || f < y - 2.2 ? y : f;
   }
   /** The nearest outer wall that stands on the ground here and can be reached: a place on it, the way it looks, and how much room it has. */
@@ -156,7 +181,7 @@ export class Surface {
     const seen = new Set<number>();
     const all: { d: number; x: number; z: number; nx: number; nz: number; room: number }[] = [];
     for (let a = -n; a <= n; a++) for (let b = -n; b <= n; b++) for (const w of g.walls.get((j + a) * 1000 + i + b) ?? []) {
-      if (seen.has(w)) continue;
+      if (seen.has(w) || w >= g.houseWalls) continue;
       seen.add(w);
       const [x0, z0, x1, z1, low, high] = [t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]];
       const len = Math.hypot(x1 - x0, z1 - z0);
@@ -185,8 +210,9 @@ export class Surface {
     return best;
   }
   /** Push a round body out of the walls. Returns the free place. */
-  push(x: number, y: number, z: number, r: number, tall = 1.7): { x: number; z: number; hit: boolean } {
+  push(x: number, y: number, z: number, r: number, tall = 1.7, over = false): { x: number; z: number; hit: boolean; fence: number } {
     let hit = false;
+    let fence = 0; // height of a fence that is in the way, if it is nothing worse
     for (let round = 0; round < 3; round++) {
       let moved = false;
       const test = (x0: number, z0: number, x1: number, z1: number, low: number, high: number) => {
@@ -200,24 +226,31 @@ export class Surface {
         z += (oz / d) * (r - d);
         moved = hit = true;
       };
-      const seen = new Set<string>();
-      for (const [px, pz] of [[x - r, z - r], [x + r, z - r], [x - r, z + r], [x + r, z + r], [x, z]]) {
-        const f = this.grid(px, pz);
-        if (!f) continue;
-        const [t, g] = f;
-        const [i, j] = [Math.floor((px - t.x) / CELL), Math.floor(-(pz - t.z) / CELL)];
-        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
-          const k = (j + a) * 1000 + i + b;
-          const key = `${t.key}${k}`;
-          if (seen.has(key)) continue;
-          seen.add(key);
-          for (const w of g.walls.get(k) ?? []) test(t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]);
+      this.grid(x, z); // buildings may reach over from the tiles around, so those count too
+      for (const [t, g] of this.grids) {
+        if (x < t.x - 160 || x > t.x + 660 || z > t.z + 160 || z < t.z - 660) continue;
+        const [i0, i1, j0, j1] = [Math.floor((x - r - t.x) / CELL), Math.floor((x + r - t.x) / CELL), Math.floor(-(z + r - t.z) / CELL), Math.floor(-(z - r - t.z) / CELL)];
+        for (let j = j0 - 1; j <= j1 + 1; j++) for (let i = i0 - 1; i <= i1 + 1; i++) {
+          const l = g.walls.get(j * 1000 + i);
+          if (l) for (const w of l) {
+            const b = g.owner[w / 6];
+            if (w >= g.houseWalls) {
+              if (over) continue;
+              const [px, pz] = [x, z];
+              test(t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]);
+              if (px !== x || pz !== z) fence = Math.max(fence, g.wall[w + 5] - y);
+              continue;
+            }
+            if (b >= 0 && this.rooms?.isOpen(t, b)) continue;
+            test(t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]);
+          }
         }
       }
+      this.rooms?.walls(x, z, r, test);
       for (const w of this.extra) test(w.x0, w.z0, w.x1, w.z1, w.low, w.high);
       if (!moved) break;
     }
-    return { x, z, hit };
+    return { x, z, hit, fence };
   }
   /** How far one can see from a place in a direction before a wall is in the way. */
   clear(x: number, y: number, z: number, dx: number, dz: number, far: number): number {

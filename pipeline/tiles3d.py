@@ -34,7 +34,7 @@ GROUND, CUT, RAISED, TUNNEL, RAIL_CUT = 0, 1, 2, 3, 4
 TUNNEL_HIGH = 5.0  # a track this deep has ground above it
 FURNITURE = ("lamp", "bollard", "control box", "mirror", "taxi stand", "signal", "bench", "bin", "vending", "post box", "hydrant", "bicycle rack", "flagpole", "water cooler", "picnic table", "bus stop", "name sign",
              "arrow", "word", "zebra", "station sign", "speed sign", "no entry")
-LINES = ("railing", "guard rail", "gantry", "wall", "hump", "speed strip", "fence")
+LINES = ("railing", "guard rail", "gantry", "wall", "hump", "speed strip", "fence", "hedge", "yard wall", "yard rail", "gate", "boom", "estate rail", "barrier", "net", "bar")
 BOXES = ("concrete", "platform", "canopy", "glass", "steel", "pier", "wall", "light")
 PATH_WIDE = {"steps": 2.2, "cycleway": 2.6, "track": 3.0, "pedestrian": 4.0, "path": 1.5, "corridor": 3.0, "footway": 2.0}
 
@@ -667,7 +667,7 @@ class World:
         # ---- buildings
         ids = self.b_tile.get(t, ())
         if len(ids):
-            v_all, n_all, b_of, base, low, high, style, roof, text, info, crown, paint = [], [], [], [], [], [], [], [], [], [], [], []
+            v_all, n_all, b_of, base, low, high, style, roof, text, info, crown, paint, chance = [], [], [], [], [], [], [], [], [], [], [], [], []
             count = 0
             for i in ids:
                 r = self.b_rows[i]
@@ -688,6 +688,7 @@ class World:
                     paint.append([rgb565(r[14]), rgb565(r[15])])
                     text.append([name(r[2]), name(r[1])])
                     info.append([HEIGHT_FROM.index(r[9]), (r[10] or 1900) - 1900, min(255, r[11] or 0)])
+                    chance.append(luck(r[0]))
                     count += 1
             out.add("house", np.concatenate(v_all), "i2", 2)
             out.add("houseRing", n_all, "u2")
@@ -701,6 +702,7 @@ class World:
             out.add("housePaint", paint, "u2")
             out.add("houseText", text, "u2")
             out.add("houseInfo", info, "u1")
+            out.add("houseLuck", chance, "u1")
         # ---- plain boxes
         ids = self.box_tile.get(t, ())
         if len(ids):
@@ -747,6 +749,11 @@ class World:
 
 
 HEIGHT_FROM = ("HDB storeys", "OpenStreetMap height", "OpenStreetMap storeys", "usual height for this kind", "plain shape, protected place", "covered walkway", NEAR, published.FROM, SITE)
+
+
+def luck(number: int) -> int:
+    """0 to 255, always the same for one building: near and far pictures of it choose the same colours."""
+    return (number * 2654435761 >> 13) & 255
 
 
 def rgb565(c: int | None) -> int:

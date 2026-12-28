@@ -2,6 +2,8 @@
 import { DoubleSide, InstancedBufferAttribute, InstancedBufferGeometry, BufferAttribute, Color, Group, Mesh, type Object3D, ShaderMaterial, Sphere, type Texture, Vector2, Vector3 } from 'three';
 import { ORIGIN_E, ORIGIN_N } from './geo';
 import { MASK_GLSL } from './city';
+import { ASPHALT, PATH_COLOUR } from './look';
+import { mood } from './materials';
 
 export interface Header {
   unit: number;
@@ -51,6 +53,8 @@ export interface Ride {
 export const FAR = 0;
 export const MIDDLE = 1;
 export const NEAR = 2;
+/** Service roads and car park lanes. */
+export const SMALL = 3;
 const CELL_M = 1000;
 export const TUNNEL = 1;
 export const BRIDGE = 2;
@@ -109,6 +113,8 @@ export interface Block {
   up: Int16Array;
   /** style, flags for each part. */
   kind: Uint8Array;
+  /** Half the real width in 0.1 m. 0: the usual one. */
+  wide: Uint8Array;
   /** Name number for each part (0 = no name). */
   name: Uint32Array;
 }
@@ -118,7 +124,7 @@ export class MapFile {
   private readonly body: Uint8Array;
 
   constructor(bytes: Uint8Array) {
-    if (String.fromCharCode(...bytes.subarray(0, 4)) !== 'SGM2') throw new Error('This is not an SG Sim map file.');
+    if (String.fromCharCode(...bytes.subarray(0, 4)) !== 'SGM3') throw new Error('This is not an SG Sim map file.');
     const n = new DataView(bytes.buffer, bytes.byteOffset).getUint32(4, true);
     this.header = JSON.parse(new TextDecoder().decode(bytes.subarray(8, 8 + n))) as Header;
     this.body = bytes.subarray(8 + n);
@@ -169,11 +175,13 @@ export class MapFile {
     const seg: number[] = [];
     const up: number[] = [];
     const kind: number[] = [];
+    const wide: number[] = [];
     const name: number[] = [];
     for (let l = 0; l < lines; l++) {
       const id = varint();
       const style = b[i++]!;
       const flags = b[i++]!;
+      const half = b[i++]!;
       const n = varint();
       let x = step();
       let y = step();
@@ -185,6 +193,7 @@ export class MapFile {
         seg.push(x, y, x1, y1);
         up.push(h, h1);
         kind.push(style, flags);
+        wide.push(half);
         name.push(id);
         x = x1;
         y = y1;
@@ -200,6 +209,7 @@ export class MapFile {
       seg: new Int16Array(seg.length),
       up: new Int16Array(up.length),
       kind: new Uint8Array(kind.length),
+      wide: new Uint8Array(wide.length),
       name: new Uint32Array(name.length),
     };
     order.forEach((from, to) => {
@@ -208,6 +218,7 @@ export class MapFile {
       out.up[to * 2 + 1] = up[from * 2 + 1]!;
       out.kind[to * 2] = kind[from * 2]!;
       out.kind[to * 2 + 1] = kind[from * 2 + 1]!;
+      out.wide[to] = wide[from]!;
       out.name[to] = name[from]!;
     });
     if (unit !== 0.2) throw new Error('Unexpected map scale.');
@@ -215,52 +226,82 @@ export class MapFile {
   }
 }
 
+/** What each kind looks like when you stand near the ground. */
+const REAL: Record<number, number> = { ...Object.fromEntries(Array.from({ length: 8 }, (_, k) => [k, ASPHALT])), ...PATH_COLOUR, 26: 0xa9a79f, 27: 0xa9a79f, 28: 0xb79b78, 30: 0x4a5154 };
+
 const VERTEX = /* glsl */ `
 attribute vec4 seg;
 attribute vec2 up;
 attribute vec2 kind;
+attribute float wide;
 uniform vec3 uColour[32];
+uniform vec3 uReal[32];
 uniform vec2 uSize[32];
 uniform vec4 uShow; // roads, paths, tracks, tunnels only
 uniform float uSoon; // also show what is being built or unconfirmed
 uniform float uPixel;
 uniform float uMark;
 uniform float uHigh; // height of the camera
+uniform float uPull; // bridges stand above the ground: they need no help to be seen
+uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSkyC;
 varying vec2 vPlace;
 varying vec3 vColour;
+varying vec3 vReal;
 varying float vSide;
 varying float vFlags;
 varying float vHalfPx;
+varying float vHalf;
 varying float vTrack;
+varying float vFar;
+varying float vEdge;
+varying float vRun;
+varying float vNear;
 void main() {
   int k = int(kind.x + 0.5);
   float tunnel = mod(kind.y, 2.0);
+  float bridge = mod(floor(kind.y / 2.0), 2.0);
   float on = kind.x > 19.5 ? uShow.z : (kind.x > 7.5 ? uShow.y : uShow.x);
-  if (kind.y > 15.5 || mod(floor(kind.y / 4.0), 2.0) > 0.5) on *= uSoon;
+  float soon = max(step(15.5, kind.y), step(0.5, mod(floor(kind.y / 4.0), 2.0)));
+  if (soon > 0.5) on *= uSoon;
   if (uMark < 0.5 && (on < 0.5 || (uShow.w > 0.5 && tunnel < 0.5))) {
     gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
     return;
   }
+  vNear = (1.0 - smoothstep(1500.0, 3500.0, uHigh)) * (1.0 - soon) * (1.0 - tunnel) * (1.0 - uMark);
   vec2 a = seg.xy * 0.2;
   vec2 b = seg.zw * 0.2;
+  float len = distance(a, b);
   vec2 along = normalize(b - a + vec2(1e-4, 0.0));
   vec2 side = vec2(-along.y, along.x);
   vec2 p = mix(a, b, position.x);
-  float h = mix(up.x, up.y, position.x) * 0.2 + 0.4;
+  float h = mix(up.x, up.y, position.x) * 0.2 + mix(0.4, 0.12, vNear);
   float far = -(modelViewMatrix * vec4(p.x, h, -p.y, 1.0)).z;
   float pixel = uPixel * max(far, 1.0);
-  float width = max(uSize[k].x, uSize[k].y * pixel) + uMark * 2.5 * pixel;
-  p += side * position.y * width + along * (position.x * 2.0 - 1.0) * width * 0.7;
+  float width = max(wide > 0.5 ? wide * 0.1 : uSize[k].x, uSize[k].y * mix(1.0, 0.7, vNear) * pixel) + uMark * 2.5 * pixel;
+  p += side * position.y * width + along * (position.x * 2.0 - 1.0) * width * mix(0.7, 0.45, vNear);
+  // the sides of a flyover
+  h -= position.z * mix(1.4, 2.0, step(19.5, kind.x));
+  vEdge = position.z > 0.0 || normal.x > 0.5 ? 1.0 : 0.0;
+  if (vEdge > 0.5 && (bridge < 0.5 || vNear < 0.01)) {
+    gl_Position = vec4(2.0, 2.0, 2.0, 1.0);
+    return;
+  }
   vColour = uColour[k];
+  vec3 face = vEdge > 0.5 ? vec3(side.x, 0.0, -side.y) * position.y : vec3(0.0, 1.0, 0.0);
+  vec3 light = uSkyC * (0.86 + 0.14 * face.y) + uSunC * max(dot(face, uSun), 0.0);
+  vReal = (vEdge > 0.5 ? vec3(0.55, 0.54, 0.49) : uReal[k]) * light;
   vSide = position.y;
   vFlags = kind.y;
+  vHalf = width;
   vHalfPx = width / pixel;
   vTrack = step(19.5, kind.x);
+  vRun = position.x * len;
   vec4 world = modelMatrix * vec4(p.x, h, -p.y, 1.0);
   vPlace = world.xz;
   vec4 seen = viewMatrix * world;
+  vFar = -seen.z;
   float d = length(seen.xyz);
-  seen.xyz *= 1.0 - min(0.5, (1.5 + d * 0.006) / max(d, 1.0)); // a little closer, so that the coarse ground never covers a road
+  seen.xyz *= 1.0 - min(0.5, (1.5 + d * 0.006) * mix(1.0, uPull, vNear) / max(d, 1.0)); // a little closer, so that the coarse ground never covers a road
   gl_Position = projectionMatrix * seen;
   if (tunnel > 0.5 && uShow.w < 0.5 && uMark < 0.5) {
     // seen from high above, tunnels show through the ground; near the ground they are hidden, as in real life
@@ -276,11 +317,18 @@ varying vec2 vPlace;
 uniform vec3 uLand;
 uniform vec3 uMarkColour;
 uniform float uMark;
+uniform vec3 uHaze; uniform float uFog; uniform float uNight; uniform vec3 uSunC; uniform vec3 uSkyC;
 varying vec3 vColour;
+varying vec3 vReal;
 varying float vSide;
 varying float vFlags;
 varying float vHalfPx;
+varying float vHalf;
 varying float vTrack;
+varying float vFar;
+varying float vEdge;
+varying float vRun;
+varying float vNear;
 void main() {
   if (uMark > 0.5) {
     gl_FragColor = vec4(uMarkColour, 1.0);
@@ -299,6 +347,23 @@ void main() {
   if (check) c = vec3(0.75, 0.25, 0.42);
   if ((soon || check) && vHalfPx > 1.2 && edge < 0.55) c = mix(c, uLand, 0.8); // an outline only: not a road you can use yet
   else if (soon) c = mix(c, uLand, 0.45);
+  if (vNear > 0.0) {
+    // the same road as nearby: asphalt with white lines, in the same light and the same haze
+    vec3 r = vReal;
+    if (vEdge < 0.5) {
+      float px = vHalf / max(vHalfPx, 0.01), off = edge * vHalf;
+      if (vTrack > 0.5) r = mix(r, vColour * (uSkyC + uSunC * 0.7), (1.0 - smoothstep(0.12, 0.12 + px, off)) * min(1.0, 0.3 / px));
+      else if (vHalf > 2.8) {
+        float seen = min(1.0, 0.16 / px);
+        float middle = (1.0 - smoothstep(0.08, 0.08 + px, off)) * mix(0.5, step(fract(vRun / 6.0), 0.5), 1.0 - smoothstep(0.3, 1.2, px));
+        float rim = vHalf > 6.0 ? 1.0 - smoothstep(0.08, 0.08 + px, abs(off - vHalf + 0.6)) : 0.0;
+        r = mix(r, vec3(0.86) * (uSkyC + uSunC * 0.7), seen * max(middle, rim) * 0.85);
+      }
+      if (bridge && vHalfPx > 1.5 && edge > 1.0 - 0.3 / max(vHalf, 1.0)) r = vec3(0.6, 0.59, 0.54) * (uSkyC + uSunC * 0.7);
+      if (vTrack < 0.5) r += uNight * vec3(1.0, 0.72, 0.42) * (vHalf > 2.8 ? 0.1 : 0.03); // street lamps
+    }
+    c = mix(c, mix(r, uHaze, smoothstep(uFog * 0.2, uFog, vFar) * 0.85), vNear);
+  }
   gl_FragColor = vec4(c, 1.0);
   #include <colorspace_fragment>
 }`;
@@ -314,8 +379,12 @@ export class Network extends Group {
   drawn = 0;
   private readonly material: ShaderMaterial;
   private readonly markMaterial: ShaderMaterial;
-  private readonly quad = new BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0]), 3);
+  private readonly bridgeMaterial: ShaderMaterial;
+  /** The top, and for bridges both sides too. */
+  private readonly quad = new BufferAttribute(new Float32Array([0, -1, 0, 1, -1, 0, 1, 1, 0, 0, 1, 0, 0, -1, 0, 1, -1, 0, 1, -1, 1, 0, -1, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1]), 3);
+  private readonly isSide = new BufferAttribute(new Float32Array([...Array(12).fill(0), ...Array(8).fill([1, 0, 0]).flat()]), 3);
   private readonly corners = new BufferAttribute(new Uint16Array([0, 1, 2, 0, 2, 3]), 1);
+  private readonly cornersBridge = new BufferAttribute(new Uint16Array([4, 5, 6, 4, 6, 7, 8, 9, 10, 8, 10, 11, 0, 1, 2, 0, 2, 3]), 1);
   private readonly blocks: { data: Block | null; mesh: Object3D | null; used: number; centre: Vector3 }[];
   private readonly mark = new Group();
   private readonly reach: number;
@@ -324,19 +393,22 @@ export class Network extends Group {
     super();
     const colours = Array.from({ length: 32 }, (_, k) => new Color(STYLES[k]?.colour ?? 0xff00ff));
     const sizes = Array.from({ length: 32 }, (_, k) => new Vector2(STYLES[k]?.half ?? 1, STYLES[k]?.px ?? 1));
-    const make = (mark: number) =>
+    const real = Array.from({ length: 32 }, (_, k) => new Color(REAL[k] ?? 0x8d867a));
+    const make = (mark: number, pull = 1) =>
       new ShaderMaterial({
         vertexShader: VERTEX,
         fragmentShader: FRAGMENT,
         side: DoubleSide,
-        depthWrite: false,
+        depthWrite: pull < 1,
         uniforms: {
+          uPull: { value: pull }, uReal: { value: real }, uSun: mood.uSunAt, uSunC: mood.uSunC, uSkyC: mood.uSkyC, uHaze: mood.uAir, uFog: mood.uFogM, uNight: mood.uNight,
           uDetail: { value: detail }, uHigh: { value: 1e5 },
           uColour: { value: colours }, uSize: { value: sizes }, uPixel: { value: 0.001 }, uMark: { value: mark },
           uShow: { value: [1, 1, 1, 0] }, uSoon: { value: 1 }, uLand: { value: land }, uMarkColour: { value: new Color(0xc43d17) },
         },
       });
     this.material = make(0);
+    this.bridgeMaterial = make(0, 0.12);
     this.markMaterial = make(1);
     this.reach = (file.header.block * Math.SQRT2) / 2;
     this.blocks = file.header.blocks.map(([bx, by]) => ({
@@ -346,29 +418,33 @@ export class Network extends Group {
     this.add(this.mark);
   }
 
-  /** Choose what to draw for this view. `far` is the distance from the camera to the point it looks at, `paths` how far small paths reach. */
+  /** Choose what to draw for this view. `far` is the distance from the camera to the point it looks at, `paths` how far small paths reach. Small roads reach about three times as far. */
   update(target: Vector3, eye: Vector3, far: number, paths: number, pixel: number, high: number, visible: (s: Sphere) => boolean): void {
-    this.material.uniforms.uHigh!.value = high;
-    this.material.uniforms.uPixel!.value = this.markMaterial.uniforms.uPixel!.value = pixel;
     const s = this.show;
-    this.material.uniforms.uShow!.value = [+s.roads, +s.paths, +s.tracks, +s.tunnelsOnly];
-    this.material.uniforms.uSoon!.value = +s.soon;
-    const limit = [Infinity, 17000, 4200];
+    for (const m of [this.material, this.bridgeMaterial, this.markMaterial]) {
+      m.uniforms.uHigh!.value = high;
+      m.uniforms.uPixel!.value = pixel;
+      m.uniforms.uShow!.value = [+s.roads, +s.paths, +s.tracks, +s.tunnelsOnly];
+      m.uniforms.uSoon!.value = +s.soon;
+    }
+    const limit = [Infinity, 17000, 4200, 11000];
+    const cells = [0, 0, Math.max(paths, far * 1.8) + 700, Math.max(paths * 2.7, far * 3) + 700];
     const now = performance.now();
     this.drawn = 0;
     this.file.header.blocks.forEach(([, , group], i) => {
       const b = this.blocks[i]!;
+      const away = Math.hypot(b.centre.x - eye.x, b.centre.z - eye.z);
       // Small streets and paths far away are thinner than a pixel, so they are left out.
       const near = group === NEAR ? Math.hypot(b.centre.x - target.x, b.centre.z - target.z) < this.reach + 2500
-        : group !== MIDDLE || Math.hypot(b.centre.x - eye.x, b.centre.z - eye.z) < this.reach + Math.max(9000, far * 6);
+        : group === SMALL ? away < this.reach + cells[SMALL]! : group !== MIDDLE || away < this.reach + Math.max(9000, far * 6);
       const on = far < limit[group]! && near && visible(new Sphere(b.centre, this.reach));
       if (on) {
         b.mesh ??= this.build(this.block(i), i);
         b.used = now;
-        if (group === NEAR)
+        if (group >= NEAR)
           for (const cell of b.mesh.children) {
             const c = cell.userData.centre as Vector3;
-            cell.visible = Math.hypot(c.x - eye.x, c.z - eye.z) < Math.max(paths, far * 1.8) + 700 && visible(new Sphere(c, 900));
+            cell.visible = Math.hypot(c.x - eye.x, c.z - eye.z) < cells[group]! && visible(new Sphere(c, 900));
           }
         this.drawn += b.data!.name.length;
       }
@@ -445,34 +521,37 @@ export class Network extends Group {
 
   private build(data: Block, i: number): Object3D {
     const group = this.file.header.blocks[i]![2];
-    const order = [5, 4, 3][group]!;
-    if (group !== NEAR) {
-      const mesh = this.meshOf(data, this.material);
-      mesh.renderOrder = order;
-      this.add(mesh);
-      return mesh;
-    }
-    // The many small paths are kept in squares of 1 km, so that only those in view are drawn.
-    const side = Math.round(this.file.header.block / CELL_M);
-    const cells: number[][] = Array.from({ length: side * side }, () => []);
-    const at = (v: number) => Math.max(0, Math.min(side - 1, Math.floor((v * 0.1) / CELL_M)));
-    for (let k = 0; k < data.name.length; k++) cells[at(data.seg[k * 4 + 1]! + data.seg[k * 4 + 3]!) * side + at(data.seg[k * 4]! + data.seg[k * 4 + 2]!)]!.push(k);
+    // Roads on the ground come before the houses, which may hide them. Bridges come after.
+    const order = [1.4, 1.3, 1.1, 1.2][group]!;
     const all = new Group();
-    cells.forEach((keep, c) => {
-      if (!keep.length) return;
-      const mesh = this.meshOf(data, this.material, keep);
-      mesh.renderOrder = order;
-      mesh.userData.centre = new Vector3(data.x + ((c % side) + 0.5) * CELL_M, 0, data.z - (Math.floor(c / side) + 0.5) * CELL_M);
-      all.add(mesh);
-    });
+    const put = (list: number[], centre: Vector3 | null) => {
+      for (const bridge of [false, true]) {
+        const keep = list.filter((k) => ((data.kind[k * 2 + 1]! & (BRIDGE | TUNNEL)) === BRIDGE) === bridge);
+        if (!keep.length) continue;
+        const mesh = this.meshOf(data, bridge ? this.bridgeMaterial : this.material, keep.length === data.name.length ? undefined : keep, bridge);
+        mesh.renderOrder = bridge ? 3 + order : order;
+        mesh.userData.centre = centre;
+        all.add(mesh);
+      }
+    };
+    if (group < NEAR) put(Array.from({ length: data.name.length }, (_, k) => k), null);
+    else {
+      // The many small paths are kept in squares of 1 km, so that only those in view are drawn.
+      const side = Math.round(this.file.header.block / CELL_M);
+      const cells: number[][] = Array.from({ length: side * side }, () => []);
+      const at = (v: number) => Math.max(0, Math.min(side - 1, Math.floor((v * 0.1) / CELL_M)));
+      for (let k = 0; k < data.name.length; k++) cells[at(data.seg[k * 4 + 1]! + data.seg[k * 4 + 3]!) * side + at(data.seg[k * 4]! + data.seg[k * 4 + 2]!)]!.push(k);
+      cells.forEach((keep, c) => put(keep, new Vector3(data.x + ((c % side) + 0.5) * CELL_M, 0, data.z - (Math.floor(c / side) + 0.5) * CELL_M)));
+    }
     this.add(all);
     return all;
   }
 
-  private meshOf(data: Block, material: ShaderMaterial, only?: number[]): Mesh {
+  private meshOf(data: Block, material: ShaderMaterial, only?: number[], bridge = false): Mesh {
     const g = new InstancedBufferGeometry();
     g.setAttribute('position', this.quad);
-    g.setIndex(this.corners);
+    g.setAttribute('normal', this.isSide);
+    g.setIndex(bridge ? this.cornersBridge : this.corners);
     const pick = <T extends Int16Array | Uint8Array>(from: T, into: T, n: number): T => {
       only!.forEach((k, i) => into.set(from.subarray(k * n, k * n + n), i * n));
       return into;
@@ -480,9 +559,11 @@ export class Network extends Group {
     const seg = only ? pick(data.seg, new Int16Array(only.length * 4), 4) : data.seg;
     const kind = only ? pick(data.kind, new Uint8Array(only.length * 2), 2) : data.kind;
     const up = only ? pick(data.up, new Int16Array(only.length * 2), 2) : data.up;
+    const wide = only ? pick(data.wide, new Uint8Array(only.length), 1) : data.wide;
     g.setAttribute('seg', new InstancedBufferAttribute(seg, 4));
     g.setAttribute('up', new InstancedBufferAttribute(up, 2));
     g.setAttribute('kind', new InstancedBufferAttribute(kind, 2));
+    g.setAttribute('wide', new InstancedBufferAttribute(wide, 1));
     g.instanceCount = seg.length / 4;
     const mesh = new Mesh(g, material);
     mesh.position.set(data.x, 0, data.z);

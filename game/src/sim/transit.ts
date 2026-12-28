@@ -22,6 +22,8 @@ export interface Service {
   express: boolean;
   double: boolean;
   dir: number;
+  /** The company that runs this bus. */
+  by?: string;
 }
 export interface Trip { service: Service; dep: number; n: number }
 export interface Where { m: number; v: number; /** Index of the stop it stands at, or -1. */ at: number; /** The next stop to come. */ next: number; /** 0 shut to 1 open. */ doors: number }
@@ -69,7 +71,7 @@ export function crowd(s: Service, trip: number, m: number, t: number): number {
   return clamp((0.25 + rush(t) * 1.25) * (0.45 + middle * 0.85) * night * (0.7 + luck(s.id, trip, Math.floor(m / 2500)) * 0.6), 0.03, 1.95);
 }
 
-export function makeService(o: { id: number; kind: 'train' | 'bus'; line: string; name: string; to: string; track: Track; stops: Stop[]; dir: number }): Service {
+export function makeService(o: { id: number; kind: 'train' | 'bus'; line: string; name: string; to: string; track: Track; stops: Stop[]; dir: number; by?: string }): Service {
   const rail = MRT[o.line];
   const loop = o.stops.length > 2 && o.stops[0].place === o.stops[o.stops.length - 1].place;
   const express = o.kind === 'bus' && /^(5\d\d|65\d|\d+e|X|.*X)$/.test(o.line) && o.track.length > 15000 && o.stops.length < 45;

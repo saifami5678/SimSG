@@ -1,11 +1,11 @@
 /** The whole island as seen from far away: rolling ground coloured by land use, and simple boxes for the bigger buildings. */
 import {
-  BoxGeometry, BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat, RGBAFormat, ShaderMaterial,
+  BufferAttribute, BufferGeometry, Color, DataTexture, Group, InstancedBufferAttribute, InstancedBufferGeometry, LinearFilter, LinearMipmapLinearFilter, Mesh, MeshLambertMaterial, RedFormat, RGBAFormat, ShaderMaterial,
   ShapeUtils, Sphere, SRGBColorSpace, type Texture, Vector2, Vector3, type WebGLProgramParametersWithUniforms,
 } from 'three';
 import { MASK_GLSL } from './city';
 import { ORIGIN_E, ORIGIN_N } from './geo';
-import { COVER, HOUSES } from './look';
+import { COVER, HOUSES, mapped, roofTint } from './look';
 import { mood } from './materials';
 import type { MapFile } from './network';
 import { Structures } from './structures';
@@ -13,6 +13,8 @@ import { undelta } from './tilefile';
 
 /** The island is cut into squares, so that what lies behind the camera is not drawn. */
 const SQUARE_M = 2500;
+/** The many low houses are kept in smaller squares, because they only matter when they are near. */
+const HOUSE_M = 1250;
 
 /** Walls seen from far away: rows of windows that melt into one colour with distance, and light up at night. */
 const WALL_GLSL = /* glsl */ `
@@ -58,6 +60,33 @@ vec4 crown(vec2 p) {
   }
   return best;
 }`;
+
+/** Four walls and four slopes. The shader gives the slopes their height. No floor: nobody sees it. */
+function hipped(): BufferGeometry {
+  const [pos, nor, index]: number[][] = [[], [], []];
+  const face = (n: [number, number, number], ...q: [number, number, number][]): void => {
+    const from = pos!.length / 3;
+    for (const v of q) {
+      pos!.push(...v);
+      nor!.push(...n);
+    }
+    for (let i = 1; i + 1 < q.length; i++) index!.push(from, from + i, from + i + 1);
+  };
+  const h = 0.5;
+  face([0, 0, 1], [-h, 0, h], [h, 0, h], [h, 1, h], [-h, 1, h]);
+  face([1, 0, 0], [h, 0, h], [h, 0, -h], [h, 1, -h], [h, 1, h]);
+  face([0, 0, -1], [h, 0, -h], [-h, 0, -h], [-h, 1, -h], [h, 1, -h]);
+  face([-1, 0, 0], [-h, 0, -h], [-h, 0, h], [-h, 1, h], [-h, 1, -h]);
+  face([1, 1, 0], [h, 1, h], [h, 1, -h], [0, 2, -h], [0, 2, h]);
+  face([-1, 1, 0], [-h, 1, -h], [-h, 1, h], [0, 2, h], [0, 2, -h]);
+  face([0, 1, 1], [-h, 1, h], [h, 1, h], [0, 2, h]);
+  face([0, 1, -1], [h, 1, -h], [-h, 1, -h], [0, 2, -h]);
+  const g = new BufferGeometry();
+  g.setAttribute('position', new BufferAttribute(new Float32Array(pos!), 3));
+  g.setAttribute('normal', new BufferAttribute(new Float32Array(nor!), 3));
+  g.setIndex(index!);
+  return g;
+}
 
 export class Far extends Group {
   readonly houses: Group | null = null;
@@ -270,43 +299,58 @@ export class Far extends Group {
   }
 
   private boxes(file: MapFile, detail: Texture): Group | null {
-    const [at, size, high, style] = [file.part('houseAt'), file.part('houseSize'), file.part('houseHigh'), file.part('houseStyle')];
+    const [at, size, high, style, coat, top] = [file.part('houseAt'), file.part('houseSize').slice(), file.part('houseHigh'), file.part('houseStyle'), file.part('houseCoat'), file.part('houseTop')];
     if (!style.length) return null;
-    const box = new BoxGeometry(1, 1, 1).translate(0, 0.5, 0);
-    // no floor: nobody sees it
-    const faces = [...(box.getIndex()!.array as Uint16Array)];
-    const sides = new BufferAttribute(new Uint16Array([...faces.slice(0, 18), ...faces.slice(24)]), 1);
+    const box = hipped();
     const n = style.length;
     const tint = new Uint8Array(n * 4);
+    const cap = new Uint8Array(n * 4);
     const c = new Color();
     for (let i = 0; i < n; i++) {
-      const look = HOUSES[style[i]!]!;
-      c.setHex(look.walls[i % look.walls.length]!).multiplyScalar(0.92);
+      const kind = style[i]!;
+      const look = HOUSES[kind]!;
+      const luck = (top[i * 2 + 1] ?? 0) / 256;
+      const sloped = !!top[i * 2];
+      if (size[i * 3]! > size[i * 3 + 1]!) { // the ridge runs along the longer side
+        [size[i * 3], size[i * 3 + 1]] = [size[i * 3 + 1]!, size[i * 3]!];
+        size[i * 3 + 2] = (size[i * 3 + 2]! + 128) % 256;
+      }
+      c.setHex(mapped(coat[i * 2]) ?? look.walls[Math.floor(luck * look.walls.length)]!).multiplyScalar(0.94);
       tint.set([c.r * 255, c.g * 255, c.b * 255, Math.min(255, look.window[2] * look.window[3] * 255)], i * 4);
+      c.setHex(roofTint(kind, mapped(coat[i * 2 + 1]), luck, sloped));
+      cap.set([c.r * 255, c.g * 255, c.b * 255, top[i * 2] ?? 0], i * 4);
     }
     const squares = new Map<string, number[]>();
     for (let i = 0; i < n; i++) {
-      const key = `${Math.floor(at[i * 3]! / SQUARE_M)}_${Math.floor(at[i * 3 + 1]! / SQUARE_M)}`;
+      const key = `${Math.floor(at[i * 3]! / HOUSE_M)}_${Math.floor(at[i * 3 + 1]! / HOUSE_M)}`;
       if (!squares.has(key)) squares.set(key, []);
       squares.get(key)!.push(i);
     }
     const m = new ShaderMaterial({
       uniforms: { uDetail: { value: detail }, uSun: mood.uSunAt, uSunC: mood.uSunC, uSkyC: mood.uSkyC, uHaze: mood.uAir, uFog: mood.uFogM, uNight: mood.uNight, uHour: mood.uHour },
       vertexShader: /* glsl */ `
-attribute vec3 at; attribute vec3 size; attribute float high; attribute vec4 tint;
+attribute vec3 at; attribute vec3 size; attribute float high; attribute vec4 tint; attribute vec4 cap;
 uniform vec3 uSun; uniform vec3 uSunC; uniform vec3 uSkyC;
 varying vec3 vColour; varying vec2 vPlace; varying float vFar; varying vec3 vWall;
 void main() {
   float a = size.z / 256.0 * 3.14159265;
   float s = sin(a), c = cos(a);
-  vec3 p = position * vec3(size.x * 0.5, high * 0.1 + 1.0, size.y * 0.5);
+  vec2 wide = size.xy * 0.5;
+  float rise = cap.a * 25.5;
+  vec3 p = position * vec3(wide.x, high * 0.1 + 1.0, wide.y);
+  vec3 n = normal;
+  if (n.y > 0.1) {
+    // the roof: four slopes up to a ridge, or flat. x and z of the normal say which way the slope looks
+    if (position.y > 1.5) p = vec3(0.0, high * 0.1 + 1.0 + rise, sign(position.z) * (wide.y - wide.x) * 0.5);
+    n = normalize(vec3(n.x * rise, wide.x * 0.5 * n.y, n.z * rise));
+  }
   p.xz = vec2(p.x * c - p.z * s, p.x * s + p.z * c);
-  vec3 n = vec3(normal.x * c - normal.z * s, normal.y, normal.x * s + normal.z * c);
+  n = vec3(n.x * c - n.z * s, n.y, n.x * s + n.z * c);
   vec3 w = vec3(at.x + p.x, at.z * 0.1 - 1.0 + p.y, at.y + p.z);
   vPlace = at.xy;
   vec3 light = uSkyC * (0.86 + 0.14 * n.y) + uSunC * max(dot(n, uSun), 0.0);
-  vColour = mix(tint.rgb, vec3(0.13, 0.17, 0.19), normal.y > 0.5 ? 0.12 : tint.a * 0.8) * light;
-  vWall = vec3(abs(normal.x) > 0.5 ? position.z * size.y : position.x * size.x, position.y * high * 0.1, normal.y > 0.5 ? 0.0 : 1.0 + fract(at.x * 0.013));
+  vColour = (normal.y > 0.1 ? cap.rgb : mix(tint.rgb, vec3(0.13, 0.17, 0.19), tint.a * 0.8)) * light;
+  vWall = vec3(abs(normal.x) > 0.5 ? position.z * size.y : position.x * size.x, position.y * high * 0.1, normal.y > 0.1 ? 0.0 : 1.0 + fract(at.x * 0.013));
   vec4 v = viewMatrix * vec4(w, 1.0);
   vFar = -v.z;
   gl_Position = projectionMatrix * v;
@@ -323,18 +367,19 @@ void main() {
       const g = new InstancedBufferGeometry();
       g.setAttribute('position', box.getAttribute('position'));
       g.setAttribute('normal', box.getAttribute('normal'));
-      g.setIndex(sides);
+      g.setIndex(box.getIndex());
       const tall = part(high, 1);
       g.setAttribute('at', new InstancedBufferAttribute(part(at, 3), 3));
       g.setAttribute('size', new InstancedBufferAttribute(part(size, 3), 3));
       g.setAttribute('high', new InstancedBufferAttribute(tall, 1));
       g.setAttribute('tint', new InstancedBufferAttribute(part(tint, 4), 4, true));
+      g.setAttribute('cap', new InstancedBufferAttribute(part(cap, 4), 4, true));
       g.instanceCount = list.length;
       const mesh = new Mesh(g, m);
       mesh.frustumCulled = false; // done in update()
       mesh.renderOrder = 2;
       const [i, j] = key.split('_').map(Number) as [number, number];
-      this.squares.push({ mesh, ball: new Sphere(new Vector3((i + 0.5) * SQUARE_M, 0, (j + 0.5) * SQUARE_M), SQUARE_M * Math.SQRT1_2 + 300), high: tall });
+      this.squares.push({ mesh, ball: new Sphere(new Vector3((i + 0.5) * HOUSE_M, 0, (j + 0.5) * HOUSE_M), HOUSE_M * Math.SQRT1_2 + 200), high: tall });
       all.add(mesh);
     }
     return all;
@@ -380,9 +425,8 @@ void main() {
       let v = 0;
       for (const i of list) {
         const [x, z, base, low, top] = [at[i * 2]!, at[i * 2 + 1]!, high[i * 3]! / 10, high[i * 3 + 1]! / 10, high[i * 3 + 2]! / 10];
-        const kind = HOUSES[look[i * 2]!]!;
-        const own = look[i * 2 + 1]!;
-        c.setHex(own ? ((own >> 11) << 19) | (((own >> 5) & 63) << 10) | ((own & 31) << 3) : kind.walls[i % kind.walls.length]!).multiplyScalar(0.92);
+        const kind = HOUSES[look[i * 3]!]!;
+        c.setHex(mapped(look[i * 3 + 1]) ?? kind.walls[Math.floor((look[i * 3 + 2]! / 256) * kind.walls.length)]!).multiplyScalar(0.94);
         const paint = [c.r * 255, c.g * 255, c.b * 255, Math.min(255, kind.window[2] * kind.window[3] * 255)];
         const luck = 1000 + ((i * 377) % 990);
         const [from, k] = [first[i]!, size[i]!];

@@ -259,6 +259,10 @@ def load(con: sqlite3.Connection, w: dict, bus_way: dict[str, int], src=CLIP, hi
                 if on[run[0]] and len(run) > 1:
                     lines.append(("fence", geom.pack(np.column_stack([g[run, 0] - geo.ORIGIN_E, y[run], geo.ORIGIN_N - g[run, 1]])), None, "osm"))
                     count["fence"] += 1
+    from . import barriers
+    rows, more = barriers.load(con, w, hide)
+    lines += rows
+    count.update(more)
     con.executemany("INSERT INTO furniture_lines (kind, geom3d, tag, source) VALUES (?,?,?,?)", lines)
     con.commit()
     lost = [n for n in named if n not in seen]

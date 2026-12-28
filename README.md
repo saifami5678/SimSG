@@ -4,7 +4,7 @@ Walk every street of Singapore, ride the MRT and the buses, use a working phone,
 
 ## Play it on this computer
 
-1. On the GitHub page, press the green **Code** button, then **Download ZIP** (about 130 MB).
+1. On the GitHub page, press the green **Code** button, then **Download ZIP** (about 145 MB).
 2. **Unzip it completely.** In Windows: right-click the file, then *Extract All*.
 3. Double-click **`index.html`**.
 
@@ -26,9 +26,14 @@ In this repository: **Settings → Pages → Branch: `main`, folder `/ (root)` �
 | **Q** | Next choice, when there are several | **K** | Skip to your stop |
 | **Shift** | Run | **C** | Sit or stand up |
 | **T** (hold) | Let time run | **H** | Bus bell, horn |
-| **F** | Get in or out of a car | **Esc** | Menu, save |
+| **F** | Get in or out of a car | **Space** | Jump, climb over a fence |
+| **Esc** | Menu, save | | |
 
 Gamepads and touch screens work too. All keys can be changed.
+
+## Going into buildings
+
+Walk up to almost any building and it opens: a door stands open on the side of the nearest street or path, and there are rooms, stairs, lifts and people inside. HDB blocks have their lifts on the open ground floor: press **E** in front of one and choose a level. Shops, stations and your own home still open with **E** at their door.
 
 ## Your first day
 
@@ -60,6 +65,9 @@ The game saves by itself every five minutes and when you sleep. To move a life t
 - **Building heights** are recorded for one building in three: every HDB block, and most towers in the centre. The tallest towers have their published height. Nobody has published the rest, so the map works them out from similar buildings nearby, their shape and what may be built on the land. In the map, click a building to see which kind it is. The numbers are in [reports/buildings.md](reports/buildings.md).
 - **Hills:** 71 hills have their listed height. The slopes and smaller hills come from satellite heights with the trees taken off, and can be a few metres wrong: [reports/hills.md](reports/hills.md).
 - **Fronts** (windows, doors, signs) are drawn by rule and do not copy the real ones.
+- **Inside the buildings:** the outline, the height and the number of storeys are the map's. Where the rooms, stairs and furniture are is a rule for each kind of building, because nobody publishes floor plans. Protected places stay closed. Details: [reports/interiors.md](reports/interiors.md).
+- **Fences and gates:** fences, walls and gates that OpenStreetMap has are where they really are. The walls around houses follow the real plots of URA's Master Plan, and the fences around condominiums, schools and factories follow their mapped outlines. What they look like, and where a house has its gate, is a rule.
+- **Cars and buses:** how common each make is comes from the Land Transport Authority's count for 2025. The shapes are this project's own and copy no real model. Which company runs a bus service comes from OpenStreetMap.
 - What works and what is missing in the game: [reports/game_audit.md](reports/game_audit.md).
 
 Map © OpenStreetMap contributors. Contains information from LTA DataMall and data.gov.sg. All sources: [LICENCES.md](LICENCES.md). This is an independent project, and no agency or company endorses it.

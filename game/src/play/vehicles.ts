@@ -1,11 +1,11 @@
-/** Cars, buses and trains, made from simple parts. All makes and liveries are invented. */
+/** Cars, buses and trains, made from simple parts. The shapes are this project's own and follow no real model. Which makes are common comes from makes.ts, and is only told in words. */
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Vector3 } from 'three';
 import { Mesher } from '../mesher';
 import { LINE_COLOUR } from '../sim/transit';
 
-export type CarKind = 'saloon' | 'hatch' | 'suv' | 'taxi' | 'van' | 'lorry' | 'bike' | 'police' | 'ambulance';
+export type CarKind = 'saloon' | 'hatch' | 'suv' | 'mpv' | 'ev' | 'taxi' | 'van' | 'lorry' | 'minibus' | 'bike' | 'police' | 'ambulance';
 export const CARS: Record<CarKind, { long: number; wide: number; tall: number }> = {
-  saloon: { long: 4.5, wide: 1.8, tall: 1.45 }, hatch: { long: 3.9, wide: 1.72, tall: 1.5 }, suv: { long: 4.6, wide: 1.88, tall: 1.7 }, taxi: { long: 4.6, wide: 1.8, tall: 1.48 }, van: { long: 4.9, wide: 1.85, tall: 1.98 }, lorry: { long: 7, wide: 2.2, tall: 3 }, bike: { long: 2, wide: 0.75, tall: 1.1 },
+  saloon: { long: 4.5, wide: 1.8, tall: 1.45 }, hatch: { long: 3.9, wide: 1.72, tall: 1.5 }, suv: { long: 4.6, wide: 1.88, tall: 1.7 }, mpv: { long: 4.7, wide: 1.8, tall: 1.78 }, ev: { long: 4.45, wide: 1.87, tall: 1.6 }, minibus: { long: 6.4, wide: 2.05, tall: 2.6 }, taxi: { long: 4.6, wide: 1.8, tall: 1.48 }, van: { long: 4.9, wide: 1.85, tall: 1.98 }, lorry: { long: 7, wide: 2.2, tall: 3 }, bike: { long: 2, wide: 0.75, tall: 1.1 },
   police: { long: 4.6, wide: 1.8, tall: 1.5 }, ambulance: { long: 5.6, wide: 2, tall: 2.6 },
 };
 const GLASS = 0x1c2a33;
@@ -79,12 +79,23 @@ function car(kind: CarKind): BufferGeometry {
     if (kind === 'ambulance') for (const s of [-1, 1]) m.box(s * (W + 0.005), 1.1, 0.7, 0.01, 1.9, 0.3, 0, 0xc8432f, true);
     m.box(0, tall, -0.4, 0.6, 0.12, kind === 'ambulance' ? 0.14 : 0.01, 0, 0xc8432f, true);
     for (const z of [-L + 0.85, L - 1.1]) for (const s of [-1, 1]) wheel(m, s * (W - 0.14), z, 0.42, 0.13);
+  } else if (kind === 'minibus') {
+    hull(m, [[-L, W * 0.92, 0.4, 1.15], [-L + 0.12, W * 0.97, 0.3, 1.2], [L - 0.05, W * 0.97, 0.3, 1.2], [L, W * 0.93, 0.4, 1.15]], BODY);
+    hull(m, [[-L + 0.06, W * 0.93, 1.15, 1.2, W * 0.9], [-L + 0.55, W * 0.95, 1.15, tall - 0.3, W * 0.86], [L - 0.12, W * 0.95, 1.15, tall - 0.3, W * 0.86], [L - 0.04, W * 0.93, 1.15, 1.2, W * 0.9]], GLASS);
+    hull(m, [[-L + 0.5, W * 0.87, tall - 0.32, tall - 0.06], [0, W * 0.88, tall - 0.32, tall], [L - 0.08, W * 0.87, tall - 0.32, tall - 0.06]], BODY);
+    for (const s of [-1, 1]) {
+      for (let z = -L + 1.5; z < L; z += 1.15) m.box(s * W * 0.93, 1.15, z, 0.03, 0.05, tall - 1.45, 0, BODY);
+      m.box(s * (W + 0.1), 1.25, -L + 0.25, 0.1, 0.05, 0.28, 0, 0x2a2f31, true);
+      m.box(s * W * 0.975, 0.72, 0.1, 0.008, L - 0.4, 0.1, 0, 0x3f6f8f, true);
+    }
+    for (const z of [-L + 1.05, L - 1.5]) for (const s of [-1, 1]) wheel(m, s * (W - 0.12), z, 0.36, 0.12);
   } else {
-    const belt = kind === 'van' ? 1.12 : kind === 'suv' ? 1.02 : 0.9;
-    const nose = kind === 'van' ? 0.95 : 0.74;
+    const smooth = kind === 'ev'; // no grille, no gaps
+    const belt = kind === 'van' ? 1.12 : kind === 'suv' ? 1.02 : kind === 'mpv' ? 1 : kind === 'ev' ? 0.96 : 0.9;
+    const nose = kind === 'van' ? 0.95 : kind === 'mpv' ? 0.84 : 0.74;
     const rear = kind === 'saloon' || kind === 'taxi' || kind === 'police' ? belt - 0.02 : belt + 0.02;
     hull(m, [[-L, W * 0.78, 0.35, 0.56], [-L + 0.18, W * 0.95, 0.22, nose], [-L + 0.95, W, 0.2, nose + 0.1], [-L + 1.25, W, 0.2, belt], [L - 0.5, W, 0.2, rear], [L - 0.1, W * 0.93, 0.25, rear - 0.06], [L, W * 0.86, 0.4, rear - 0.2]], BODY);
-    const [a, b, c, d] = kind === 'van' ? [-L + 0.75, -L + 1.35, L - 0.25, L - 0.08] : kind === 'hatch' ? [-L + 1.1, -L + 1.75, L - 0.7, L - 0.15] : kind === 'suv' ? [-L + 1.2, -L + 1.85, L - 0.55, L - 0.12] : [-L + 1.2, -L + 1.95, L - 1.35, L - 0.62];
+    const [a, b, c, d] = kind === 'van' ? [-L + 0.75, -L + 1.35, L - 0.25, L - 0.08] : kind === 'hatch' ? [-L + 1.1, -L + 1.75, L - 0.7, L - 0.15] : kind === 'suv' ? [-L + 1.2, -L + 1.85, L - 0.55, L - 0.12] : kind === 'mpv' ? [-L + 0.85, -L + 1.65, L - 0.4, L - 0.1] : kind === 'ev' ? [-L + 1.0, -L + 1.95, L - 1.0, L - 0.2] : [-L + 1.2, -L + 1.95, L - 1.35, L - 0.62];
     const [lo, hi] = [W * 0.93, W * 0.74];
     // the cabin: glass all round, then a roof
     hull(m, [[a, lo, belt - 0.06, belt], [b, lo, belt - 0.05, tall - 0.03, hi], [c, lo, belt - 0.05, tall - 0.04, hi], [d, lo, rear - 0.05, rear + 0.02]], GLASS);
@@ -97,13 +108,35 @@ function car(kind: CarKind): BufferGeometry {
     }
     if (kind === 'taxi') m.box(0, tall, -0.1, 0.22, 0.09, 0.14, 0, 0xf4f0d8, true);
     if (kind === 'police') { m.box(0, tall, -0.1, 0.55, 0.1, 0.1, 0, 0x2a57c0, true); for (const s of [-1, 1]) m.box(s * (W + 0.004), 0.55, 0.2, 0.01, 1.3, 0.16, 0, 0x2a57c0, true); }
-    m.box(0, 0.34, -L - 0.005, W * 0.5, 0.02, 0.14, 0, 0x23282b, true);
+    // front: a grille, or on an electric car a closed nose with a strip of light
+    if (smooth) {
+      m.box(0, 0.655, -L + 0.045, W * 0.66, 0.03, 0.022, 0, 0xf2f6f8, true);
+      m.box(0, 0.28, -L - 0.005, W * 0.55, 0.02, 0.07, 0, 0x23282b, true);
+      m.box(0, 0.8, L - 0.035, W * 0.8, 0.03, 0.03, 0, 0xb3261d, true);
+    } else {
+      m.box(0, 0.3, -L - 0.005, W * 0.5, 0.02, 0.1, 0, 0x23282b, true);
+      m.box(0, 0.54, -L + 0.012, W * 0.44, 0.03, 0.12, 0, 0x2b3134, true);
+      for (const h of [0.57, 0.605]) m.box(0, h, -L - 0.006, W * 0.42, 0.015, 0.01, 0, 0x9aa3a8, true);
+    }
+    // sills, door gaps, wipers and the aerial
+    for (const s of [-1, 1]) {
+      m.box(s * W * 0.985, 0.2, 0.05, 0.02, L - 1.25, 0.07, 0, 0x24292b, true);
+      for (const z of kind === 'van' ? [b + 0.6] : [b + 0.05, (b + c) / 2, c - 0.05]) m.box(s * (W + 0.001), 0.32, z, 0.003, 0.008, belt - 0.36, 0, 0x30363a);
+      m.box(s * W * 0.32, belt + 0.02, a + 0.06, 0.24, 0.012, 0.012, 0, 0x15181a, true);
+    }
+    if (kind === 'suv' || kind === 'mpv') for (const s of [-1, 1]) m.box(s * hi * 0.9, tall, (b + c) / 2, 0.02, (c - b) / 2 - 0.1, 0.05, 0, 0x8d969b, true);
+    else m.box(0, tall + 0.005, c - 0.1, 0.02, 0.07, 0.05, 0, 0x24292b, true);
+    // the road-toll unit behind the windscreen, which every car here must have
+    m.box(-W * 0.3, belt + 0.06, a + 0.24, 0.07, 0.03, 0.05, 0, 0x0f1214, true);
     for (const z of [-L + 0.82, L - 0.8]) for (const s of [-1, 1]) wheel(m, s * (W - 0.1), z, 0.32, 0.11);
   }
   // number plates, lamps
   const back = kind === 'lorry' || kind === 'ambulance' ? 0.75 : 0.6;
-  m.box(0, 0.42, -L - 0.02, 0.26, 0.01, 0.1, 0, 0x15181a);
-  m.box(0, 0.5, L + 0.01, 0.26, 0.01, 0.1, 0, 0x15181a);
+  for (const [z, y] of [[-L - 0.02, 0.4], [L + 0.01, 0.5]]) {
+    // black plates with white signs, as most cars here have
+    m.box(0, y, z, 0.26, 0.01, 0.11, 0, 0x15181a, true);
+    for (let i = 0; i < 7; i++) if (i !== 3) m.box(-0.2 + i * 0.066, y + 0.026, z + Math.sign(z) * 0.011, 0.02, 0.002, 0.058, 0, 0xe9ebea);
+  }
   for (const s of [-1, 1]) {
     m.box(s * W * 0.68, kind === 'lorry' || kind === 'ambulance' ? 0.75 : 0.56, -L + 0.02, 0.19, 0.05, 0.13, 0, 0xf6f4e6);
     m.box(s * W * 0.74, back, L - 0.03, 0.14, 0.05, 0.12, 0, 0xb3261d);
@@ -112,7 +145,7 @@ function car(kind: CarKind): BufferGeometry {
 }
 
 const PAINTS = [0xf2f2f0, 0xd7dadb, 0x9ca3a7, 0x3b4043, 0x17191b, 0xa3221e, 0x23406b, 0x3f6f8f, 0x5c3a2a, 0xc9bda5, 0x2f5a45];
-export const paintOf = (n: number, kind: CarKind, k = n < 1 ? n : (n * 0.137) % 1): number => (kind === 'taxi' ? [0x2a6fb8, 0xe0b52a, 0xe8e8e4, 0xb5402f][Math.floor(k * 4)] : kind === 'van' || kind === 'lorry' ? [0xf2f2f0, 0xe4e6e4, 0x7d8f9a, 0xd9c79a][Math.floor(k * 4)] : kind === 'police' || kind === 'ambulance' ? 0xf4f4f0 : PAINTS[Math.floor(k * PAINTS.length)]);
+export const paintOf = (n: number, kind: CarKind, k = n < 1 ? n : (n * 0.137) % 1): number => (kind === 'taxi' ? [0x2a6fb8, 0xe0b52a, 0xe8e8e4, 0xb5402f][Math.floor(k * 4)] : kind === 'van' || kind === 'lorry' || kind === 'minibus' ? [0xf2f2f0, 0xe4e6e4, 0x7d8f9a, 0xd9c79a][Math.floor(k * 4)] : kind === 'police' || kind === 'ambulance' ? 0xf4f4f0 : PAINTS[Math.floor(k * PAINTS.length)]);
 
 /** Only the bodywork takes the colour of the car. Tyres, glass and lamps keep their own. */
 const carPaint = new MeshPhongMaterial({ vertexColors: true, specular: 0x46505a, shininess: 46 });
@@ -138,7 +171,7 @@ export class Fleet extends Group {
     const paint = carPaint;
     for (const k of Object.keys(CARS) as CarKind[]) {
       const g = car(k);
-      const mesh = new InstancedMesh(g, paint, k === 'saloon' || k === 'hatch' || k === 'suv' ? room : 24);
+      const mesh = new InstancedMesh(g, paint, k === 'saloon' || k === 'hatch' || k === 'suv' || k === 'mpv' || k === 'ev' ? room : 24);
       mesh.instanceColor = new InstancedBufferAttribute(new Float32Array(mesh.count * 3), 3);
       mesh.instanceMatrix.setUsage(DynamicDrawUsage);
       mesh.frustumCulled = false;
@@ -337,13 +370,14 @@ function leaf(w: number, h: number, accent: number): BufferGeometry {
 }
 
 export const BUS_LONG = 12;
-export function busCoach(double: boolean): Coach {
+export function busCoach(double: boolean, electric = false): Coach {
   const m = new Mesher();
   const g = new Mesher();
   const [L, W] = [BUS_LONG, 1.25];
   const h = L / 2;
-  const body = 0x2f7a5a;
-  const trim = 0xe9ece6;
+  // public buses are green all over, as passengers voted for in 2016; the shade and the shape are this project's own
+  const body = 0x358652;
+  const trim = 0x4a9c62;
   const top = double ? 4.05 : 2.75;
   const deck2 = 2.18;
   // seats on the left (-x is the kerb side: people drive on the left, looking to -z)
@@ -377,7 +411,29 @@ export function busCoach(double: boolean): Coach {
       face(m, [-0.1, y0, h - 2.4, W, y0, h - 2.4, W, y0, h, -0.1, y0, h], 0x5d6466, 1);
     }
   });
-  hull(m, [[-h, W, top, top + 0.12, W * 0.94], [h, W, top, top + 0.12, W * 0.94]], trim);
+  hull(m, [[-h, W, top, top + 0.12, W * 0.94], [h, W, top, top + 0.12, W * 0.94]], 0xe6ebe4);
+  if (electric) {
+    // batteries under a long cover on the roof, and a lid for the charging plug
+    hull(m, [[-h + 1.4, W * 0.72, top + 0.1, top + 0.2, W * 0.6], [-h + 1.8, W * 0.78, top + 0.1, top + 0.38, W * 0.7], [h - 2.4, W * 0.78, top + 0.1, top + 0.38, W * 0.7], [h - 2, W * 0.72, top + 0.1, top + 0.2, W * 0.6]], 0xdfe5df);
+    m.box(W + 0.006, 0.32, -h + 1.7, 0.012, 0.24, 0.3, 0, 0x9ed08a, true);
+  } else {
+    m.box(0, top + 0.1, -h + 3.4, W * 0.62, 1.1, 0.16, 0, 0xd4d9d3);
+    m.box(0, top + 0.1, h - 2.2, W * 0.62, 0.9, 0.16, 0, 0xd4d9d3);
+    for (let i = 0; i < 5; i++) m.box(0, 0.1 + i * 0.13, h + 0.012, W * 0.55, 0.012, 0.05, 0, 0x23302b, true); // slits for the engine
+  }
+  // mirrors, wipers, a dark band round the front window, door edges
+  for (const s of [-1, 1]) {
+    m.box(s * (W + 0.17), 1.45, -h - 0.12, 0.09, 0.05, 0.42, 0, 0x1f2527, true);
+    m.box(s * (W + 0.06), 1.86, -h - 0.08, 0.13, 0.03, 0.04, 0, 0x1f2527, true);
+    m.box(s * W * 0.4, 0.72, -h - 0.02, 0.34, 0.012, 0.025, 0, 0x14181a, true);
+    m.box(s * (W - 0.05), 0.7, -h - 0.015, 0.055, 0.014, 1.46, 0, 0x1c2224, true);
+  }
+  // the sign at the back: the number in amber lights, and on the new electric buses a wide colour screen
+  m.box(0, 1.98, h + 0.02, electric ? W * 0.72 : W * 0.4, 0.02, 0.28, 0, 0x15191b, true);
+  if (double) {
+    // little lamps at the stairs tell whether there are seats upstairs
+    m.box(0.3, 1.62, h - 2.42, 0.06, 0.03, 0.12, 0, 0x15191b, true);
+  }
   face(m, [-W, top, -h, W, top, -h, W, top, h, -W, top, h], 0xeceee9, -1);
   // front and back
   for (const e of [-1, 1]) {

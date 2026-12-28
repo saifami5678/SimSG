@@ -173,6 +173,66 @@ await step('moving: rent another home', async () => {
   if (g.spot.at !== 'street') throw new Error('Locked in');
   return `${o.door.name}, ${g.where()}`;
 });
+await step('buildings: in by the front door and up the stairs, eighteen of nine kinds', async () => {
+  const g = simsg.game;
+  day(2, 11);
+  const names = { 2: 'flats', 3: 'house', 4: 'shophouse', 5: 'office', 6: 'mall', 7: 'factory', 8: 'school', 10: 'public', 11: 'hotel' };
+  const from = { 2: [4200, -1500], 3: [4980, -1850], 4: [-700, 1000], 5: [-300, 300], 6: [-1500, -1900], 7: [-8000, -3000], 8: [900, -4200], 10: [900, -4200], 11: [-700, 1000] };
+  const bad = [];
+  let good = 0;
+  for (const k of Object.keys(names)) for (const n of [0, 3]) {
+    try { await bot.upstairs(await bot.house({ x: from[k][0], z: from[k][1] }, [+k], n)); good++; } catch (e) { bad.push(`${names[k]} ${n}: ${e.message}`); }
+  }
+  if (bad.length > 2) throw new Error(`${good} of 18. ${bad.join('; ')}`);
+  return `${good} of 18${bad.length ? `. Not: ${bad.join('; ')}` : ''}`;
+});
+await step('lift: from the open ground floor of an HDB block to the top and back', async () => {
+  const g = simsg.game;
+  const h = await bot.house({ x: 900, z: -4200 }, [0, 1], 1);
+  const l = h.P.lifts[0];
+  const at = h.at(l.fu, l.fv);
+  Object.assign(g.me, { ...at, y: h.P.facts.ground + 0.3 });
+  await bot.run(1.5);
+  if (!bot.use(/^Lift/)) throw new Error(`No lift here: "${bot.prompt()}"`);
+  await bot.idle(100);
+  const all = [...document.querySelectorAll('dialog button, .dialog button')].filter((b) => /^Level/.test(b.textContent));
+  if (all.length !== h.P.count) throw new Error(`${all.length} buttons for ${h.P.count} storeys`);
+  all.at(-1).click();
+  await bot.idle(900);
+  await bot.run(1);
+  if (Math.abs(g.me.y - h.P.floorY.at(-1)) > 0.3) throw new Error(`At height ${g.me.y.toFixed(1)}, not ${h.P.floorY.at(-1).toFixed(1)}`);
+  const where = g.where();
+  if (!bot.use(/^Lift/)) throw new Error('No lift upstairs');
+  await bot.idle(100);
+  [...document.querySelectorAll('dialog button, .dialog button')].find((b) => /^Level 1$/.test(b.textContent)).click();
+  await bot.idle(900);
+  await bot.run(1);
+  if (Math.abs(g.me.y - h.P.facts.ground) > 0.6) throw new Error('Not back on the ground');
+  return where;
+});
+await step('fence: keep walking and climb over it', async () => {
+  const g = simsg.game;
+  const h = await bot.house({ x: 4980, z: -1850 }, [3], 1);
+  const t = h.open.t;
+  const [line, size, kind] = ['line', 'lineSize', 'lineKind'].map((k) => t.tile.get(k));
+  for (let i = 0, k = 0; i < size.length; k += size[i++]) {
+    if (kind[i] !== 8 && kind[i] !== 9) continue;
+    const p = (n) => [t.x + line[(k + n) * 3] * 0.02, line[(k + n) * 3 + 2] * 0.02, t.z - line[(k + n) * 3 + 1] * 0.02];
+    const [a, b] = [p(0), p(1)];
+    const len = Math.hypot(b[0] - a[0], b[2] - a[2]);
+    if (len < 4) continue;
+    const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2];
+    const n = [-(b[2] - a[2]) / len, (b[0] - a[0]) / len];
+    const [from, to] = [{ x: m[0] + n[0] * 1.4, z: m[2] + n[1] * 1.4 }, { x: m[0] - n[0] * 1.4, z: m[2] - n[1] * 1.4 }];
+    if ([from, to].some((q) => g.surface.push(q.x, m[1], q.z, 0.4).hit || Math.abs((g.surface.floor(q.x, m[1], q.z, 0.8) ?? 99) - m[1]) > 0.5)) continue;
+    Object.assign(g.me, { x: from.x, y: m[1] + 0.2, z: from.z, v: 0, vy: 0 });
+    await bot.run(0.5);
+    const start = g.clock.t;
+    if (!(await bot.push(to, 0.5, 12))) throw new Error('Did not get over');
+    return `${(g.clock.t - start).toFixed(1)} s`;
+  }
+  throw new Error('No fence found');
+});
 await step('month: forty days of sleeping, eating and working', async () => {
   const g = simsg.game; const L = g.life;
   day(21, 21); g.goHome(); await bot.idle(300);

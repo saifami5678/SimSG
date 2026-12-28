@@ -90,6 +90,8 @@ Office towers, the riverside, the waterfront promenade, bridges and gardens. Mod
 ### [~] 3.12 Interiors 🚩 Gate 3A
 Build complete, working interiors: HDB flat, room rental, hawker centre, kopitiam, supermarket, convenience store, mall, cinema, clinic, office, gym, library, 5 station layouts, bus interchange. Reuse them across the island with different layouts and contents.
 
+*(Since 28 December: nearly every building on the map can be entered, on every storey. The rooms are made by rule. See `reports/interiors.md`.)*
+
 **Done when:** all 14 kinds load in under 2 seconds with no loading screen, and **you have walked all three districts and approved them.**
 
 ---

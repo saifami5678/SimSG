@@ -5,12 +5,13 @@ import type { CityData } from './citydata';
 import { lookFor } from './crowd';
 import type { Block } from './traffic';
 import { board } from './rooms';
+import { busOf } from './makes';
 import { BUS_LONG, busCoach, type Coach, trainCar, Vehicle } from './vehicles';
 import { clamp, luck } from '../sim/core';
 import { AMBER, light, type Light, RED } from '../sim/lights';
 import { person } from '../sim/people';
 import { crowd, LINE_COLOUR, type Service, type Transit, type Trip, type Where } from '../sim/transit';
-import { Mesh, PlaneGeometry } from 'three';
+import { Mesh, MeshBasicMaterial, PlaneGeometry } from 'three';
 
 export interface CarAt { x: number; y: number; z: number; h: number; p: number }
 export interface Mover { key: string; trip: Trip; service: Service; at: Where; vehicle: Vehicle; cars: CarAt[]; side: number; open: number; rate: number; away: number; v: number; /** Seconds it has stood still behind something, or, below zero, seconds in which it squeezes past. */ stuck: number }
@@ -45,13 +46,20 @@ export class Movers {
     if (!c) this.coaches.set(key, (c = make()));
     return c;
   }
-  private kindOf(s: Service): string {
-    return s.kind === 'bus' ? (s.double ? 'double' : 'single') : s.line;
+  /** For example "SBS Transit, double-deck electric bus by BYD". */
+  tell(s: Service, dep: number): string {
+    const { make, electric } = this.bus(s, dep);
+    return `${s.by ? `${s.by}, ` : ''}${s.double ? 'double-deck' : 'single-deck'} ${electric ? 'electric ' : ''}bus by ${make}`;
   }
-  private build(s: Service): Vehicle {
-    const kind = this.kindOf(s);
+  /** The make of the bus on this trip, and whether it is electric. */
+  bus(s: Service, dep: number): { make: string; electric: boolean } {
+    return busOf(s.double, luck(s.id, Math.round(dep / 60) % 1440, 91));
+  }
+  private build(s: Service, dep: number): Vehicle {
+    const { electric } = s.kind === 'bus' ? this.bus(s, dep) : { electric: false };
+    const kind = s.kind === 'bus' ? `${s.double ? 'double' : 'single'}${electric ? 'E' : ''}` : s.line;
     const old = this.spare.get(kind)?.pop();
-    const v = old ?? new Vehicle(s.kind, s.kind === 'bus' ? [this.coach(kind, () => busCoach(s.double))] : Array.from({ length: s.cars }, (_, i) => this.coach(`${s.line}${i === 0 ? 'F' : i === s.cars - 1 ? 'B' : 'M'}`, () => trainCar(s.line, i === 0, i === s.cars - 1))));
+    const v = old ?? new Vehicle(s.kind, s.kind === 'bus' ? [this.coach(kind, () => busCoach(s.double, electric))] : Array.from({ length: s.cars }, (_, i) => this.coach(`${s.line}${i === 0 ? 'F' : i === s.cars - 1 ? 'B' : 'M'}`, () => trainCar(s.line, i === 0, i === s.cars - 1))));
     v.userData.kind = kind;
     // the sign with the number or destination
     for (const g of [...v.cars[0].children]) if (g.userData.sign) g.removeFromParent();
@@ -67,7 +75,18 @@ export class Movers {
       side.position.set(-c.half - 0.02, 2.18, -c.long / 2 + 2.3);
       side.rotation.y = -Math.PI / 2;
       side.userData.sign = true;
-      v.cars[0].add(side);
+      const back = new Mesh(new PlaneGeometry(electric ? 1.7 : 0.9, 0.26), electric ? board(`${s.line}   ${s.to}`, '#123a2b', '#ffffff', 6.5) : board(s.line, '#101315', '#ffb52e', 3.4));
+      back.position.set(0, 2.12, c.long / 2 + 0.05);
+      back.userData.sign = true;
+      v.cars[0].add(side, back);
+      if (s.double) {
+        const lamp = new Mesh(new PlaneGeometry(0.07, 0.07), new MeshBasicMaterial({ color: 0x3fd06a }));
+        lamp.position.set(0.3, 1.68, c.long / 2 - 2.45);
+        lamp.rotation.y = Math.PI;
+        lamp.userData.sign = true;
+        v.userData.stairs = lamp;
+        v.cars[0].add(lamp);
+      }
     }
     return v;
   }
@@ -115,7 +134,7 @@ export class Movers {
         let m = this.list.get(key);
         if (!m) {
           if (s.kind === 'bus' && this.list.size > 34) continue;
-          const vehicle = this.build(s);
+          const vehicle = this.build(s, trip.dep);
           m = { key, trip, service: s, at: w, vehicle, cars: Array.from({ length: s.kind === 'bus' ? 1 : s.cars }, () => ({ x: 0, y: 0, z: 0, h: 0, p: 0 })), side: 1, open: 0, rate: 1, away: 0, v: 0, stuck: 0 };
           this.list.set(key, m);
           this.group.add(vehicle);
@@ -130,7 +149,7 @@ export class Movers {
       if (seen.has(key)) continue;
       this.list.delete(key);
       m.vehicle.removeFromParent();
-      const kind = this.kindOf(m.service);
+      const kind = m.vehicle.userData.kind as string;
       const l = this.spare.get(kind);
       if (l) l.push(m.vehicle);
       else this.spare.set(kind, [m.vehicle]);
@@ -190,7 +209,7 @@ export class Movers {
 
   /** A bus that the player drives. It is not part of the timetable. */
   make(s: Service): Mover {
-    const vehicle = this.build(s);
+    const vehicle = this.build(s, 0);
     this.group.add(vehicle);
     return { key: 'mine', trip: { service: s, dep: 0, n: 1 }, service: s, at: { m: 0, v: 0, at: -1, next: 0, doors: 0 }, vehicle, cars: [{ x: 0, y: 0, z: 0, h: 0, p: 0 }], side: -1, open: 0, rate: 1, away: 0, v: 0, stuck: 0 };
   }
@@ -284,6 +303,8 @@ export class Movers {
       if (m.away > 150 && m !== mine?.m) continue;
       const bus = m.service.kind === 'bus';
       const c = crowd(m.service, m.trip.n, m.service.stops[Math.max(0, m.at.next - 1)].m, t);
+      const lamp = m.vehicle.userData.stairs as Mesh | undefined; // green: there are seats upstairs
+      if (lamp) (lamp.material as MeshBasicMaterial).color.setHex(c < 0.92 ? 0x3fd06a : 0xe0392b);
       const near = m.cars.map((q, i) => [i, Math.hypot(q.x - eye.x, q.z - eye.z)] as const).sort((a, b) => a[1] - b[1]).map(([i]) => i);
       near.forEach((car) => {
         const coach = m.vehicle.coaches[car];

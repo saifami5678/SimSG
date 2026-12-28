@@ -12,7 +12,7 @@ import json
 import re
 import struct
 import time
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 import numpy as np
@@ -218,8 +218,22 @@ def buses(con, w: tilefile.Writer) -> None:
     w.add("busStop", order, "u2")
     w.add("busAt", at, "i4", 1)
     w.add("busStops", size, "u1")
+    who = operators(sorted({b[0] for b in head["buses"]}))
+    w.meta["operators"] = who
+    print(f"  {len(who)} of {len({b[0] for b in head['buses']})} bus services with a known company: {Counter(who.values())}")
     w.meta["stops"] = [[c, n, r, round(x, 1), round(float(h), 1), round(z, 1)] for (c, n, r, x, z), h in zip(stops, heights)]
     print(f"  {len(order):,} bus stop calls placed, {bad} not: {sorted(missed.items(), key=lambda t: -t[1])[:12]}")
+
+
+def operators(services: list[str], src: Path = CLIP) -> dict[str, str]:
+    """Which company runs each bus service, as mapped on OpenStreetMap."""
+    short = {"sbs transit": "SBS Transit", "smrt buses": "SMRT Buses", "smrt": "SMRT Buses", "tower transit singapore": "Tower Transit", "tower transit": "Tower Transit", "go-ahead singapore": "Go-Ahead Singapore", "go ahead singapore": "Go-Ahead Singapore"}
+    votes: dict[str, Counter] = defaultdict(Counter)
+    for r in osmium.FileProcessor(str(src), osmium.osm.RELATION).with_filter(osmium.filter.TagFilter(("route", "bus"))):
+        name = short.get((r.tags.get("operator") or "").split(";")[0].strip().lower())
+        if name and r.tags.get("ref"):
+            votes[r.tags["ref"].strip().upper()][name] += 1
+    return {s: votes[s.upper()].most_common(1)[0][0] for s in services if s.upper() in votes}
 
 
 def places(con, w: tilefile.Writer) -> None:

@@ -107,6 +107,16 @@
    "note": "27 people and 7 movements, made smaller for the browser. Clothes are recoloured. The licence text is in tools/people/ROCKETBOX_LICENSE.md."
   },
   {
+   "id": "lta_vehicles",
+   "name": "LTA Annual Vehicle Statistics 2025: cars, buses and goods vehicles by make",
+   "url": "https://www.lta.gov.sg/content/ltagov/en/who_we_are/statistics_and_publications/statistics.html",
+   "licence": "Singapore Open Data Licence (the same tables are on data.gov.sg)",
+   "credit": "Vehicle numbers by make: Land Transport Authority, Annual Vehicle Statistics 2025.",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "Tables MVP01-6 and MVP01-11. Only the numbers and the names of the makes are used, as words. The shapes of the cars and buses are this project's own, without badges."
+  },
+  {
    "id": "ptc",
    "name": "Public Transport Council: bus and train fares from 26 December 2026",
    "url": "https://www.ptc.gov.sg/",

@@ -475,9 +475,9 @@ export class MapScene {
     if (this.dots) this.dots.visible = !this.ride;
     // From far away, leave out buildings that are lower than one or two pixels.
     const low = this.quality.name === 'Low';
-    const least = low ? 9 + d / 500 : d < 9000 ? 0 : (d - 9000) / 900;
+    const least = low ? Math.max(0, (d - 3000) / 500) : d < 9000 ? 0 : (d - 9000) / 900;
     this.far.leavesFrom.value = this.quality.trees.far * 0.6;
-    this.far.update(this.camera.position, seen, (away) => Math.max(least, away / (low ? 350 : 900)));
+    this.far.update(this.camera.position, seen, (away) => Math.max(least, away / (low ? 450 : 900)));
     const fog = this.scene.fog as Fog;
     fog.near = 3500 + this.camera.position.y * 2.4;
     fog.far = 38000 + this.camera.position.y * 6;

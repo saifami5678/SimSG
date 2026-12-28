@@ -39,13 +39,14 @@ export function drawMap(g: CanvasRenderingContext2D, w: number, h: number, v: Ma
   }
   // roads and paths, thin ones only when close
   const list = mapFile.header.blocks;
-  const passes: { b: Block; k: number }[][] = [[], [], []];
+  const passes: { b: Block; k: number }[][] = [[], [], [], []];
+  const order = [3, 2, 0, 1]; // paths first, then small roads, then the bigger ones on top
   for (let i = 0; i < list.length; i++) {
     const [bx, by, group] = list[i];
-    if ((group === 2 && v.scale > 5) || (group === 1 && v.scale > 16)) continue;
+    if ((group === 2 && v.scale > 5) || (group === 3 && v.scale > 7) || (group === 1 && v.scale > 16)) continue;
     const [cx, cz] = [(bx + 0.5) * size - ORIGIN_E, ORIGIN_N - (by + 0.5) * size];
     if (Math.abs(cx - v.x) > reach + size / 2 || Math.abs(cz - v.z) > reach + size / 2) continue;
-    passes[2 - group].push({ b: block(i), k: i });
+    passes[order[group]].push({ b: block(i), k: i });
   }
   g.lineCap = 'round';
   for (const pass of passes) for (const { b } of pass) {

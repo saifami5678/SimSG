@@ -3,9 +3,10 @@ import type { CityData, Lane } from './citydata';
 import { clamp, dayKind, hourOf, luck, Track } from '../sim/core';
 import { AMBER, GREEN, light, RED } from '../sim/lights';
 import { rush } from '../sim/transit';
+import { makeOf, privateCar } from './makes';
 import { type CarKind, CARS, paintOf } from './vehicles';
 
-export interface Car { id: number; kind: CarKind; colour: number; lane: Lane; path: Track; s: number; v: number; next: Lane | null; turn: number; joining: boolean; x: number; y: number; z: number; h: number; tilt: number; brake: boolean; stuck: number; ghost: number; pace: number; honk: number }
+export interface Car { id: number; kind: CarKind; /** The make, in words. */ make: string; colour: number; lane: Lane; path: Track; s: number; v: number; next: Lane | null; turn: number; joining: boolean; x: number; y: number; z: number; h: number; tilt: number; brake: boolean; stuck: number; ghost: number; pace: number; honk: number }
 /** Something to stop for: a person, a bus, the player. */
 export interface Block { x: number; y: number; z: number; h: number; v: number; long: number; wide: number; person: boolean }
 
@@ -75,8 +76,9 @@ export class Traffic {
       if (this.cars.some((c) => Math.hypot(c.x - q.x, c.z - q.z) < 13)) continue;
       const u = luck(id, 4);
       const small = lane.cls > 10;
-      const kind: CarKind = u < 0.32 ? 'saloon' : u < 0.45 ? 'hatch' : u < 0.62 ? 'suv' : u < 0.74 ? 'taxi' : u < 0.85 ? 'van' : u < 0.92 && !small ? 'lorry' : u < 0.99 ? 'bike' : u < 0.995 ? 'police' : 'ambulance';
-      const c: Car = { id, kind, colour: paintOf(luck(id, 5), kind), lane, path: lane.track, s, v: lane.speed * 0.6, next: null, turn: 0, joining: false, x: q.x, y: q.y, z: q.z, h, tilt: 0, brake: false, stuck: 0, ghost: 0, pace: 0.84 + luck(id, 6) * 0.24, honk: 0 };
+      const own = privateCar(luck(id, 8), luck(id, 9));
+      const kind: CarKind = u < 0.64 ? own.kind : u < 0.73 ? 'taxi' : u < 0.83 ? 'van' : u < 0.9 && !small ? 'lorry' : u < 0.915 && !small ? 'minibus' : u < 0.99 ? 'bike' : u < 0.995 ? 'police' : 'ambulance';
+      const c: Car = { id, kind, make: u < 0.64 ? own.make : makeOf(kind, luck(id, 8)), colour: paintOf(luck(id, 5), kind), lane, path: lane.track, s, v: lane.speed * 0.6, next: null, turn: 0, joining: false, x: q.x, y: q.y, z: q.z, h, tilt: 0, brake: false, stuck: 0, ghost: 0, pace: 0.84 + luck(id, 6) * 0.24, honk: 0 };
       this.choose(c);
       this.cars.push(c);
       return;

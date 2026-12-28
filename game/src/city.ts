@@ -22,6 +22,7 @@ export interface Loaded {
   under: Group;
   houses: Mesh | null;
   houseStart: number[];
+  houseWalls: number[];
   heights: Float32Array;
   batches: Batch[];
   trees: Float32Array;
@@ -174,7 +175,7 @@ export class City extends Group {
     const start = performance.now();
     const made = build(tile, full, this.marks, this.show);
     const t: Loaded = {
-      key, tile, x: tile.x, z: tile.z, full, group: new Group(), under: new Group(), houses: null, houseStart: made.houseStart, heights: new Float32Array(GROUND_N * GROUND_N), batches: [], trees: new Float32Array(0), cells: new Float32Array(0), textures: [], floors: [], ms: 0,
+      key, tile, x: tile.x, z: tile.z, full, group: new Group(), under: new Group(), houses: null, houseStart: made.houseStart, houseWalls: made.houseWalls, heights: new Float32Array(GROUND_N * GROUND_N), batches: [], trees: new Float32Array(0), cells: new Float32Array(0), textures: [], floors: [], ms: 0,
     };
     const put = (m: Mesher, material: Material, to: Group, order = 0): Mesh | null => {
       const g = m.geometry();
@@ -189,12 +190,14 @@ export class City extends Group {
     };
     const floor = (m: Mesh | null) => m && t.floors.push(m);
     this.ground(t, made);
-    if (full) this.cap(t, made.under);
+    this.cap(t, made.under);
     this.plant(t);
     if (full) this.things(t, made);
     floor(put(made.solid, mat.solid, t.group));
     put(made.water, mat.waterMaterial, t.group);
     put(made.paint, mat.paint, t.group, 2);
+    const rails = put(made.rails, mat.rails, t.group);
+    if (rails) rails.castShadow = false;
     if (full || this.show.below) floor(put(made.under, mat.under, t.under)); // seen from above, only at tunnel mouths
     t.houses = put(made.houses, mat.houses, t.group);
     if (t.houses) t.houses.visible = this.show.houses;
@@ -232,7 +235,7 @@ export class City extends Group {
     if (!z.length) return;
     const N = GROUND_N;
     for (let i = 0; i < N * N; i++) t.heights[i] = z[i]! * UNIT;
-    if (t.full) this.sink(t, made);
+    this.sink(t, made);
     const pos: number[] = [];
     const uv: number[] = [];
     const index: number[] = [];

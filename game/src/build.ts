@@ -1,6 +1,6 @@
 /** Turns one tile file into triangles. Everything is measured from the tile's south-west corner: x east, z south (so z is negative), y up. */
 import { CORE, deck, POST } from './deck';
-import { ASPHALT, BOX_COLOUR, CONCRETE, DECK, dice, HOUSES, KERB, PAINT, PATH_COLOUR, PATH_HALF, shade, STEEL } from './look';
+import { ASPHALT, BOX_COLOUR, CONCRETE, DECK, dice, HOUSES, KERB, mapped, PAINT, PATH_COLOUR, PATH_HALF, roofTint, shade, STEEL } from './look';
 import { fill, Mesher, turnOf } from './mesher';
 import { STYLES } from './network';
 import { type Tile, UNIT } from './tilefile';
@@ -17,9 +17,13 @@ export interface Built {
   under: Mesher;
   houses: Mesher;
   paint: Mesher;
+  /** Bars, wire and gates: one flat strip for each, the shader cuts the gaps. */
+  rails: Mesher;
   water: Mesher;
   /** First wall corner of every building, to find out which one was tapped. */
   houseStart: number[];
+  /** For every building: where the triangles of its walls begin and end. */
+  houseWalls: number[];
   /** Triangles of `solid` that people and cars go on: pairs of first and last index. */
   walked: number[];
 }
@@ -70,21 +74,19 @@ export interface Show {
 }
 
 export function build(tile: Tile, full: boolean, marks: MarkStyle[], show: Show): Built {
-  const out: Built = { solid: new Mesher(), under: new Mesher(), houses: new Mesher(true), paint: new Mesher(true), water: new Mesher(), houseStart: [], walked: [] };
+  const out: Built = { solid: new Mesher(), under: new Mesher(), houses: new Mesher(true), paint: new Mesher(true), rails: new Mesher(true), water: new Mesher(), houseStart: [], houseWalls: [], walked: [] };
   if (show.roads) roads(tile, out, full);
   out.walked.push(0, out.solid.ni);
   water(tile, out);
   if (show.tracks) tracks(tile, out, full);
   boxes(tile, out);
   houses(tile, out, full);
-  if (full) {
-    const from = out.solid.ni;
-    if (show.paths) paths(tile, out);
-    out.walked.push(from, out.solid.ni);
-    if (show.roads) paint(tile, out, marks);
-    lines(tile, out);
-    if (show.lanes) lanes(tile, out);
-  }
+  const from = out.solid.ni;
+  if (show.paths) paths(tile, out);
+  out.walked.push(from, out.solid.ni);
+  if (show.roads) paint(tile, out, marks);
+  lines(tile, out, full);
+  if (full && show.lanes) lanes(tile, out);
   return out;
 }
 
@@ -354,45 +356,110 @@ function boxes(t: Tile, out: Built): void {
   }
 }
 
-function lines(t: Tile, out: Built): void {
+/** What the shader of `rails` draws on a strip. The numbers are used in materials.ts. */
+export const RAIL = { rail: 0, wire: 1, bars: 2, gate: 3, boom: 4, net: 5, guard: 6 } as const;
+const GARDEN = [0xe6e0d2, 0xd8d3c6, 0xcac6ba, 0xdccfb6, 0xc7b69c, 0xb9a48c, 0xe9e7e0];
+const BARS = [0x2b2f31, 0x2b2f31, 0xd6d6d0, 0x4e3f30, 0x6d7674, 0x33413a];
+
+function lines(t: Tile, out: Built, full: boolean): void {
   const kind = t.get('lineKind');
-  const m = out.solid;
+  const [m, r] = [out.solid, out.rails];
+  /** A strip for the shader: metres along it, metres above its foot, what it is + luck, length. */
+  const strip_ = (p: Float64Array, c: Float64Array, n: number, low: number, high: number, what: number, colour: number, luck = 0): void => {
+    let whole = 0;
+    for (let k = 1; k < n; k++) whole += Math.hypot(p[k * 3]! - p[k * 3 - 3]!, p[k * 3 + 2]! - p[k * 3 - 1]!);
+    let [run, last] = [0, -1];
+    for (let k = 0; k < n; k++) {
+      if (k) run += Math.hypot(p[k * 3]! - p[k * 3 - 3]!, p[k * 3 + 2]! - p[k * 3 - 1]!);
+      const [x, y, z, nx, nz] = [p[k * 3]!, p[k * 3 + 1]!, p[k * 3 + 2]!, c[k * 2]!, c[k * 2 + 1]!];
+      const a = r.vertex(x, y + low, z, nx, 0, nz, colour, run, low, what + luck * 0.9, whole);
+      r.vertex(x, y + high, z, nx, 0, nz, colour, run, high, what + luck * 0.9, whole);
+      if (last >= 0) {
+        r.triangle(last, last + 1, a + 1);
+        r.triangle(last, a + 1, a);
+      }
+      last = a;
+    }
+  };
+  /** A wall with a top, `half` metres thick on each side. */
+  const wall = (p: Float64Array, c: Float64Array, n: number, half: number, low: number, high: number, colour: number, top = colour): void => {
+    band(m, p, c, n, half, low, high, true, colour);
+    band(m, p, c, n, -half, low, high, false, colour);
+    ribbon(m, p, c, n, -half, half, high, top);
+  };
+  const pillar = (x: number, y: number, z: number, turn: number, high: number, colour: number): void => {
+    m.box(x, y - 0.5, z, 0.2, 0.2, high + 0.5, turn, colour);
+    m.box(x, y + high, z, 0.25, 0.25, 0.08, turn, shade(colour, 0.85));
+  };
   along(t, 'line', (i, p, c, n) => {
     const k = kind[i]!;
-    if (k === 0) {
-      for (const h of [1, 0.55]) both(m, p, c, n, h - 0.06, h, 0x9aa6a5);
-      posts(m, p, n, 2.4, 1, 0.03, 0x8e9a99);
-    } else if (k === 1) {
-      both(m, p, c, n, 0.45, 0.75, 0xc3c9c9);
-      posts(m, p, n, 4, 0.7, 0.05, 0x9aa1a1);
-    } else if (k === 2) {
+    const luck = dice(i * 13 + Math.round(p[0]! * 3));
+    const end = n * 3 - 3;
+    const turn = Math.atan2(p[end]! - p[0]!, -(p[end + 2]! - p[2]!));
+    if (k === 0) strip_(p, c, n, 0, 1.02, RAIL.rail, 0x9aa6a5);
+    else if (k === 1) strip_(p, c, n, 0, 0.78, RAIL.guard, 0xc3c9c9);
+    else if (k === 2) {
       // a gantry over the road: two posts, a beam and a sign box
-      const [x0, y0, z0, x1, y1, z1] = [p[0]!, p[1]!, p[2]!, p[n * 3 - 3]!, p[n * 3 - 2]!, p[n * 3 - 1]!];
+      const [x0, y0, z0, x1, y1, z1] = [p[0]!, p[1]!, p[2]!, p[end]!, p[end + 1]!, p[end + 2]!];
       const len = Math.hypot(x1 - x0, z1 - z0);
       if (len < 3) return;
       const y = Math.max(y0, y1) + 5.8;
-      const turn = Math.atan2(x1 - x0, -(z1 - z0));
       m.box(x0, y0 - 0.5, z0, 0.18, 0.18, y - y0 + 1.2, turn, STEEL);
       m.box(x1, y1 - 0.5, z1, 0.18, 0.18, y - y1 + 1.2, turn, STEEL);
       m.box((x0 + x1) / 2, y, (z0 + z1) / 2, 0.22, len / 2, 0.5, turn, STEEL, true);
       m.box((x0 + x1) / 2, y + 0.1, (z0 + z1) / 2, 0.3, len * 0.22, 1.6, turn, 0x2f6b4f, true);
-    } else if (k === 3) {
-      both(m, p, c, n, -0.5, 1.1, 0xb8b2a4);
-      ribbon(m, p, c, n, -0.12, 0.12, 1.1, 0xb8b2a4);
-    } else if (k === 4) {
-      ribbon(out.solid, p, c, n, -0.9, 0.9, 0.2, 0x6a5a50);
-    } else if (k === 5) {
-      ribbon(out.solid, p, c, n, -0.25, 0.25, 0.17, 0xd9cf9a);
-    } else {
-      both(m, p, c, n, 0, 2.3, 0x9da79a);
-      posts(m, p, n, 3, 2.5, 0.05, 0x808a7e);
+    } else if (k === 3) wall(p, c, n, 0.12, -0.5, 1.1, 0xb8b2a4);
+    else if (k === 4) ribbon(m, p, c, n, -0.9, 0.9, 0.2, 0x6a5a50);
+    else if (k === 5) ribbon(m, p, c, n, -0.25, 0.25, 0.17, 0xd9cf9a);
+    else if (k === 6) {
+      strip_(p, c, n, 0, 2.3, RAIL.wire, 0x8f9c8d);
+      if (full) posts(m, p, n, 3, 2.4, 0.035, 0x808a7e);
+    } else if (k === 7) wall(p, c, n, 0.4, -0.2, 1.1 + luck * 0.4, shade(0x4c6a3a, 0.85 + luck * 0.3), shade(0x5f7f49, 0.9 + luck * 0.25));
+    else if (k === 8) wall(p, c, n, 0.08, -0.6, 1.55 + luck * 0.3, GARDEN[Math.floor(luck * GARDEN.length)]!, 0xaaa69b);
+    else if (k === 9) {
+      const paint = GARDEN[Math.floor(luck * 7919) % GARDEN.length]!;
+      if (luck < 0.3) wall(p, c, n, 0.1, -0.6, 1.5, paint, shade(paint, 0.85));
+      else {
+        wall(p, c, n, 0.1, -0.6, 0.6, paint, shade(paint, 0.85));
+        strip_(p, c, n, 0.6, 1.6, RAIL.bars, BARS[Math.floor(luck * 104729) % BARS.length]!, luck);
+      }
+      if (full) for (const q of [0, end]) pillar(p[q]!, p[q + 1]!, p[q + 2]!, turn, 1.75, paint);
+    } else if (k === 10) {
+      const len = Math.hypot(p[end]! - p[0]!, p[end + 2]! - p[2]!);
+      const paint = GARDEN[Math.floor(luck * 7919) % GARDEN.length]!;
+      strip_(p, c, n, 0.08, 1.7, RAIL.gate, BARS[Math.floor(luck * 104729) % BARS.length]!, luck);
+      if (!full) return;
+      for (const q of [0, end]) pillar(p[q]!, p[q + 1]!, p[q + 2]!, turn, 1.95, paint);
+      if (len > 4.5) return;
+      // the letter box and the bell beside the gate, on the side of the street
+      m.box(p[0]! - c[0]! * 0.24, p[1]! + 1.05, p[2]! - c[1]! * 0.24, 0.07, 0.15, 0.24, turn, luck > 0.5 ? 0xa33a2c : 0x59656b, true);
+      m.box(p[end]! - c[0]! * 0.22, p[end + 1]! + 1.25, p[end + 2]! - c[1]! * 0.22, 0.03, 0.05, 0.12, turn, 0xdedfdc, true);
+    } else if (k === 11) {
+      strip_(p, c, n, 0.86, 0.98, RAIL.boom, 0xf0efe9);
+      if (!full) return;
+      m.box(p[0]!, p[1]! - 0.3, p[2]!, 0.2, 0.2, 1.4, turn, 0xd9b23c);
+      m.box(p[0]!, p[1]! + 1.1, p[2]!, 0.22, 0.22, 0.05, turn, 0x4a5053);
+      m.box(p[end]!, p[end + 1]! - 0.3, p[end + 2]!, 0.05, 0.05, 1.15, turn, 0x8a9294);
+      // the machine that reads the card
+      m.box(p[0]! + c[0]! * 2.6, p[1]! - 0.3, p[2]! + c[1]! * 2.6, 0.16, 0.12, 1.5, turn, 0x4d5b63);
+      m.box(p[0]! + c[0]! * 2.6, p[1]! + 0.92, p[2]! + c[1]! * 2.6, 0.17, 0.09, 0.18, turn, 0x9fd0d8);
+    } else if (k === 12) {
+      wall(p, c, n, 0.08, -0.6, 0.25, 0xbdb8ac);
+      strip_(p, c, n, 0.25, 1.95, RAIL.bars, luck > 0.5 ? 0x2f3a35 : 0x35383a, luck);
+      if (full) posts(m, p, n, 3, 2, 0.04, 0x2f3533);
+    } else if (k === 13) {
+      wall(p, c, n, 0.28, -0.3, 0.25, 0xc4c2ba);
+      wall(p, c, n, 0.12, 0.25, 0.85, 0xc4c2ba);
+    } else if (k === 14) {
+      strip_(p, c, n, 0, 6, RAIL.net, 0x5f7466);
+      if (full) posts(m, p, n, 6, 6.1, 0.06, 0x7d8784);
+    } else if (k === 15) {
+      const at = (q: number, y: number, h: number) => m.box(p[q]!, p[q + 1]! + y, p[q + 2]!, 0.06, 0.06, h, turn, 0xd9b23c);
+      at(0, -0.3, 2.5);
+      at(end, -0.3, 2.5);
+      m.box((p[0]! + p[end]!) / 2, Math.max(p[1]!, p[end + 1]!) + 2.15, (p[2]! + p[end + 2]!) / 2, 0.06, Math.hypot(p[end]! - p[0]!, p[end + 2]! - p[2]!) / 2, 0.14, turn, 0xd9b23c, true);
     }
   });
-}
-
-function both(m: Mesher, p: Float64Array, c: Float64Array, n: number, low: number, high: number, colour: number): void {
-  band(m, p, c, n, 0.01, low, high, true, colour);
-  band(m, p, c, n, -0.01, low, high, false, colour);
 }
 
 function posts(m: Mesher, p: Float64Array, n: number, gap: number, high: number, half: number, colour: number): void {
@@ -475,7 +542,7 @@ function houses(t: Tile, out: Built, full: boolean): void {
   const m = out.houses;
   const p = t.get('house');
   const [size, of, base, low, high, style, roof] = [t.get('houseRing'), t.get('houseRingOf'), t.get('houseBase'), t.get('houseLow'), t.get('houseHigh'), t.get('houseStyle'), t.get('houseRoof')];
-  const [crown, coat, facts] = [t.get('houseCrown'), t.get('housePaint'), t.get('houseInfo')];
+  const [crown, coat, facts, lucky] = [t.get('houseCrown'), t.get('housePaint'), t.get('houseInfo'), t.get('houseLuck')];
   const first: number[] = [];
   for (let i = 0, s = 0; i < size.length; s += size[i++]!) first.push(s);
   const seed = Math.round(t.x * 7 + t.z * 13);
@@ -483,7 +550,7 @@ function houses(t: Tile, out: Built, full: boolean): void {
     out.houseStart.push(m.n);
     const s = style[b]!;
     const look = HOUSES[s]!;
-    const luck = dice(seed + b * 31);
+    const luck = lucky.length ? lucky[b]! / 256 : dice(seed + b * 31);
     const wall = mapped(coat[b * 2]) ?? look.walls[Math.floor(luck * look.walls.length)]!;
     const ground = base[b]! * UNIT;
     const tall = high[b]! / 10;
@@ -495,6 +562,7 @@ function houses(t: Tile, out: Built, full: boolean): void {
     const fit = s > 1 && floors > 1 && tall > 6 ? Math.min(1.5, Math.max(0.7, (look.window[0] * floors) / (tall - 1))) : 1;
     const rings = ids.map((i) => ring(p, first[i]!, size[i]!, 2));
     if (open) voidDeck(m, rings, ground, look.open, wall);
+    const wallsFrom = m.ni;
     ids.forEach((id, k) => {
       const r = rings[k]!;
       const n = size[id]!;
@@ -524,17 +592,15 @@ function houses(t: Tile, out: Built, full: boolean): void {
         run += len;
       }
     });
-    const own = mapped(coat[b * 2 + 1]);
-    // painted map colours are strong: clay tiles are duller
-    const tile = own === null ? look.roof : s === 3 || s === 4 ? blend(own, look.roof, 0.45) : own;
-    const tint = shade(tile, own !== null && s !== 3 && s !== 4 ? 0.94 + luck * 0.1 : 0.78 + luck * 0.34);
+    out.houseWalls.push(wallsFrom, m.ni);
+    const tint = roofTint(s, mapped(coat[b * 2 + 1]), luck, true);
     const rise = (crown[b * 2] || 0) / 4;
     const turn = crown[b * 2 + 1] ? ((crown[b * 2 + 1] - 1) * 1.5 * Math.PI) / 180 : null;
     if (roof[b] && ids.length === 1 && crowned(m, rings[0]!, top, roof[b], rise, turn, tint, wall, s === 3 || s === 4 || s === 9 || s === 8 ? 1 : 2)) {
       if (low[b]) surface(rings, (x, _, z) => m.vertex(x, bottom, z, 0, -1, 0, shade(wall, 0.7), 0, 0, -1, 0), m, true);
       return;
     }
-    const flat = roof[b] || own ? tint : shade(tile, 0.9 + luck * 0.2);
+    const flat = roof[b] ? tint : roofTint(s, mapped(coat[b * 2 + 1]), luck, false);
     for (const r of rings) for (let i = 1; i < r.length; i += 3) r[i] = top;
     surface(rings, (x, y, z) => m.vertex(x, y, z, 0, 1, 0, flat, 0, 0, -1, 0), m);
     if (low[b]) surface(rings, (x, _, z) => m.vertex(x, bottom, z, 0, -1, 0, shade(wall, 0.7), 0, 0, -1, 0), m, true);
@@ -601,10 +667,6 @@ function voidDeck(m: Mesher, rings: Float64Array[], ground: number, high: number
   });
   for (let i = from; i < m.n; i++) m.extra![i * 4 + 2] = DECK_MARK;
 }
-
-const blend = (a: number, b: number, k: number): number => [16, 8, 0].reduce((c, q) => c | (Math.round(((a >> q) & 255) * (1 - k) + ((b >> q) & 255) * k) << q), 0);
-/** A colour that somebody has mapped, from 16 bits. */
-const mapped = (c: number | undefined): number | null => (c ? ((c >> 11) << 19) | (((c >> 5) & 63) << 10) | ((c & 31) << 3) | 0x030303 : null);
 
 /** Where a point of a slope lies: metres along the slope and metres down it, the mark of a roof, and what covers it (0 nothing, 1 tiles, 2 metal sheets). */
 function rows(x: number, y: number, z: number, nx: number, nz: number, cover: number): [number, number, number, number] {

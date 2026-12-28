@@ -55,7 +55,9 @@ export const BOX_COLOUR = [0xb5b3ab, 0xc9c5ba, 0xd9dcda, 0x9fc0c8, 0x87929a, 0xa
 export const THINGS = ['lamp', 'bollard', 'control box', 'mirror', 'taxi stand', 'signal', 'bench', 'bin', 'vending', 'post box', 'hydrant', 'bicycle rack', 'flagpole', 'water cooler', 'picnic table', 'bus stop', 'name sign',
   'arrow', 'word', 'zebra', 'station sign', 'speed sign', 'no entry'] as const;
 export const thing = (name: (typeof THINGS)[number]): number => THINGS.indexOf(name);
-export const LINES = ['railing', 'guard rail', 'gantry', 'wall', 'hump', 'speed strip', 'fence'] as const;
+export const LINES = ['railing', 'guard rail', 'gantry', 'wall', 'hump', 'speed strip', 'fence', 'hedge', 'yard wall', 'yard rail', 'gate', 'boom', 'estate rail', 'barrier', 'net', 'bar'] as const;
+/** Height in metres of the lines that stand in the way of a person. Gates and booms open by themselves. */
+export const BARRIER: Partial<Record<number, number>> = { 3: 1.1, 6: 2.3, 7: 1.3, 8: 1.7, 9: 1.6, 12: 1.9, 13: 0.9, 14: 6 };
 export const TREES = ['Rain tree', 'Angsana', 'Yellow flame', 'Palm', 'Tembusu', 'Forest tree', 'Shrub', 'Mangrove'];
 
 /** The same "random" number every time for the same input. */
@@ -68,3 +70,13 @@ export const shade = (c: number, k: number): number => {
   const f = (v: number) => Math.max(0, Math.min(255, Math.round(v * k)));
   return (f(c >> 16) << 16) | (f((c >> 8) & 255) << 8) | f(c & 255);
 };
+
+const blend = (a: number, b: number, k: number): number => [16, 8, 0].reduce((c, q) => c | (Math.round(((a >> q) & 255) * (1 - k) + ((b >> q) & 255) * k) << q), 0);
+/** A colour that somebody has mapped, from 16 bits. 0: nobody has. */
+export const mapped = (c: number | undefined): number | null => (c ? ((c >> 11) << 19) | (((c >> 5) & 63) << 10) | ((c & 31) << 3) | 0x030303 : null);
+/** The colour of a roof. Painted map colours are strong: clay tiles are duller. */
+export function roofTint(style: number, own: number | null, luck: number, sloped: boolean): number {
+  const clay = style === 3 || style === 4;
+  const tile = own === null ? HOUSES[style]!.roof : clay ? blend(own, HOUSES[style]!.roof, 0.45) : own;
+  return sloped || own ? shade(tile, own !== null && !clay ? 0.94 + luck * 0.1 : 0.78 + luck * 0.34) : shade(tile, 0.9 + luck * 0.2);
+}

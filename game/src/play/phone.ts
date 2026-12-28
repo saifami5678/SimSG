@@ -10,6 +10,7 @@ import { LINE_COLOUR, LINE_NAME, rush, type Service } from '../sim/transit';
 import type { Friend } from '../sim/talk';
 import { spells, weather } from '../sim/weather';
 import type { Door } from './citydata';
+import { CAR_MAKES } from './makes';
 import type { Game } from './game';
 import { drawMap, type MapView } from './map2d';
 import { $, dialog, el } from './ui';
@@ -312,6 +313,13 @@ export class Phone {
       head('Look up a stop'), ...this.box((to) => { const i = g.play.stops.findIndex((s) => to.name.includes(`(${s.code})`)); const k = g.play.stations.findIndex((s) => `${s.name} station` === to.name); i >= 0 ? this.go(to.name, () => this.stop(i), true) : k >= 0 ? this.go(to.name, () => this.station(k), true) : this.options(to); }, 'Stop code, stop or station').slice(0, 2),
     ];
   }
+  /** Which cars drive in Singapore, by LTA's count, and which are around the player now. */
+  private makes(): Node[] {
+    const all = CAR_MAKES.reduce((n, m) => n + m[1], 0);
+    const near = new Map<string, number>();
+    for (const c of this.game.traffic.cars) if (c.make) near.set(c.make, (near.get(c.make) ?? 0) + 1);
+    return [head('Cars in Singapore'), p('Share of private cars by make. Source: Land Transport Authority, end of 2025.'), ...CAR_MAKES.slice(0, 10).map(([m, n]) => row(m, `${((n / all) * 100).toFixed(1)}%`, near.get(m) ? `${near.get(m)} around you now` : ''))];
+  }
   private when(eta: number): string {
     return eta < 45 ? tr('Arriving') : `${Math.round(eta / 60)} min`;
   }
@@ -325,7 +333,7 @@ export class Phone {
     const fav = this.extra.favourites.includes(s.code);
     return [
       p(`${s.code}  ${s.road}`), el('div', { class: 'keyline' }, ['seats', 'standing', 'full'].map((k) => el('span', {}, el('i', { style: `background:${load[k as 'seats']}` }), tr(k)))),
-      ...(by.size ? [...by].sort((a, b) => a[0].line.localeCompare(b[0].line, 'en', { numeric: true })).map(([v, a]) => row(el('strong', {}, v.line), el('span', { class: 'etas' }, a.slice(0, 3).map((q) => el('i', { style: `border-color:${load[q.load]}` }, this.when(q.eta)))), `to ${v.to}`)) : [p('No bus in the next hour.')]),
+      ...(by.size ? [...by].sort((a, b) => a[0].line.localeCompare(b[0].line, 'en', { numeric: true })).map(([v, a]) => row(el('strong', {}, v.line), el('span', { class: 'etas' }, a.slice(0, 3).map((q) => el('i', { style: `border-color:${load[q.load]}` }, this.when(q.eta)))), `to ${v.to}. ${g.movers.tell(v, a[0]!.trip.dep)}`)) : [p('No bus in the next hour.')]),
       btn(fav ? 'Remove from favourites' : 'Add to favourites', () => { this.extra.favourites = fav ? this.extra.favourites.filter((c) => c !== s.code) : [...this.extra.favourites, s.code]; this.paint(); }), btn('Walk here', () => { g.guideTo({ name: s.name, x: s.x, z: s.z }); g.togglePhone(false); }),
     ];
   }
@@ -593,7 +601,7 @@ export class Phone {
       g.message('Landlord', `Welcome to ${o.door.name}. Your key is in the letter box.`);
       this.offers = null;
       this.paint();
-    } }]))), head('Own a car?'), row('Small used car', '$98,000.00', 'About $1,150 a month over ten years, with permit (COE), loan, tax, insurance and parking. The bus costs $2.', () => dialog('A car of your own', L.car ? 'You already have one.' : `You pay $9,000.00 now, and about $1,150 a month with your bills. ${L.licence ? '' : 'You need a driving licence first.'}`, L.car ? [{ text: 'Sell it for $6,000.00', go: () => { L.car = null; g.parked = g.parked.filter((q) => !q.mine); L.ledger.post({ at: g.clock.t, from: 'car dealer', to: 'bank', amount: 600000, memo: 'Car sold', category: 'Car' }); } }] : [{ text: 'Buy', off: !L.licence || !L.ledger.can('bank', 900000), go: () => { L.pay(900000, 'car dealer', 'Car, down payment', 'Car', g.clock.t, ['bank']); L.car = { kind: 'hatch', x: 0, y: 0, z: 0, h: 0, fuel: 60 }; void g.deliverCar('hatch', true, 2).then(() => g.hud.toast('Your car is at the roadside.')); } }]))].filter((x) => !!x) as Node[];
+    } }]))), head('Own a car?'), row('Small used car', '$98,000.00', 'About $1,150 a month over ten years, with permit (COE), loan, tax, insurance and parking. The bus costs $2.', () => dialog('A car of your own', L.car ? 'You already have one.' : `You pay $9,000.00 now, and about $1,150 a month with your bills. ${L.licence ? '' : 'You need a driving licence first.'}`, L.car ? [{ text: 'Sell it for $6,000.00', go: () => { L.car = null; g.parked = g.parked.filter((q) => !q.mine); L.ledger.post({ at: g.clock.t, from: 'car dealer', to: 'bank', amount: 600000, memo: 'Car sold', category: 'Car' }); } }] : [{ text: 'Buy', off: !L.licence || !L.ledger.can('bank', 900000), go: () => { L.pay(900000, 'car dealer', 'Car, down payment', 'Car', g.clock.t, ['bank']); L.car = { kind: 'hatch', x: 0, y: 0, z: 0, h: 0, fuel: 60 }; void g.deliverCar('hatch', true, 2).then(() => g.hud.toast('Your car is at the roadside.')); } }])), ...this.makes()].filter((x) => !!x) as Node[];
   }
 
   // ---- shopping, bag ----

@@ -1,7 +1,7 @@
 """Pack the whole island as seen from far away into one small file for the map viewer.
 
 Layout of map.bin, compressed with gzip, all little-endian:
-  "SGM2", uint32 length of the JSON header, the header, then the body.
+  "SGM3", uint32 length of the JSON header, the header, then the body.
 Body: lines grouped by 5 km block and detail group. Each line is
   varint name number (0 = no name), byte style, byte flags, varint point count,
   then zigzag varint steps in units of 0.2 m (east, north, up), starting from the block's south-west corner at sea level.
@@ -41,7 +41,7 @@ RAIL_STYLE = {"NSL": 20, "EWL": 21, "NEL": 22, "CCL": 23, "DTL": 24, "TEL": 25, 
 OTHER_RAIL, CABLE = 29, 30
 TUNNEL, BRIDGE, FUTURE, SIDING, CHECK = 1, 2, 4, 8, 16
 _STATUS = {"open": 0, "future": FUTURE, "unconfirmed": CHECK}
-FAR, MIDDLE, NEAR = 0, 1, 2  # group: always drawn, drawn when closer, drawn only when close
+FAR, MIDDLE, NEAR, SMALL = 0, 1, 2, 3  # group: always drawn, drawn when closer, paths near the eye, small roads around the eye
 
 
 def varint(n: int, out: bytearray) -> None:
@@ -54,7 +54,7 @@ def varint(n: int, out: bytearray) -> None:
 def group_of(style: int) -> int:
     if style <= 4 or style >= 20:
         return FAR
-    return MIDDLE if style in (5, STREET) else NEAR
+    return MIDDLE if style in (5, STREET) else SMALL if style == 7 else NEAR
 
 
 def spellings(con: sqlite3.Connection) -> dict[str, str]:
@@ -69,14 +69,15 @@ def spellings(con: sqlite3.Connection) -> dict[str, str]:
 
 def _lines(con: sqlite3.Connection):
     same = spellings(con)
-    for name, kind, tunnel, bridge, status, blob in con.execute("SELECT name, class, is_tunnel, is_bridge, status, COALESCE(shape, geom3d) FROM roads WHERE hidden=0"):
-        yield name and same.get(normalise(name), name), ROAD_STYLE.get(kind, STREET), tunnel * TUNNEL | bridge * BRIDGE | _STATUS[status], blob
+    wide = dict(con.execute("SELECT road_id, SUM(width_m) / COUNT(DISTINCT COALESCE(edge, 0)) FROM lanes GROUP BY road_id"))
+    for i, name, kind, tunnel, bridge, status, blob in con.execute("SELECT id, name, class, is_tunnel, is_bridge, status, COALESCE(shape, geom3d) FROM roads WHERE hidden=0"):
+        yield name and same.get(normalise(name), name), ROAD_STYLE.get(kind, STREET), tunnel * TUNNEL | bridge * BRIDGE | _STATUS[status], blob, min(255, round(wide.get(i, 0) * 5))
     for name, kind, layer, status, blob in con.execute("SELECT name, kind, layer, status, COALESCE(shape, geom3d) FROM paths WHERE hidden=0"):
-        yield name, PATH_STYLE.get(kind, FOOT), (TUNNEL if layer < 0 else BRIDGE if layer > 0 else 0) | _STATUS[status], blob
+        yield name, PATH_STYLE.get(kind, FOOT), (TUNNEL if layer < 0 else BRIDGE if layer > 0 else 0) | _STATUS[status], blob, 0
     for name, line, kind, structure, status, blob in con.execute("SELECT name, line, kind, structure, status, COALESCE(shape, geom3d) FROM rail_tracks"):
         style = CABLE if structure == "cable" else RAIL_STYLE.get(line, OTHER_RAIL)
         flags = (structure == "tunnel") * TUNNEL | (structure == "viaduct") * BRIDGE | (status == "future") * FUTURE | (kind not in ("main", "cable")) * SIDING
-        yield name or line, style, flags, blob
+        yield name or line, style, flags, blob, 0
 
 
 def streets(con: sqlite3.Connection) -> list[list]:
@@ -204,40 +205,43 @@ TOWER = f"height_m - COALESCE(low_m, 0) >= {TOWER_M:.0f} OR height_m >= {TOWER_M
 def towers(con: sqlite3.Connection) -> list[tuple]:
     """High buildings keep their real outline in the far view, so the skyline has the right shapes. Tallest first: (x, z, base dm, low dm, high dm, style, wall colour, corners in 0.1 m from x and z)."""
     from .buildings import STYLES
-    from .tiles3d import polygons, rgb565
+    from .tiles3d import luck, polygons, rgb565
     out = []
-    for g, base, low, high, crown, style, wall in con.execute(f"SELECT geom, base_m, low_m, height_m, roof_m, style, wall_rgb FROM buildings WHERE {TOWER} ORDER BY height_m DESC"):
+    for g, base, low, high, crown, style, wall, number in con.execute(f"SELECT geom, base_m, low_m, height_m, roof_m, style, wall_rgb, id FROM buildings WHERE {TOWER} ORDER BY height_m DESC"):
         for p in polygons(shapely.simplify(shapely.from_wkb(g), 1.2)):
             c = shapely.get_coordinates(shapely.orient_polygons(p).exterior)[:-1]
             if len(c) < 3 or p.area < 12:
                 continue
             m = np.rint((c.min(axis=0) + c.max(axis=0)) / 2)
-            out.append((m[0] - geo.ORIGIN_E, geo.ORIGIN_N - m[1], base * 10, (low or 0) * 10, (high + (crown or 0) * 0.5) * 10, STYLES.index(style), rgb565(wall), np.rint((c - m) * [10, -10]).astype(int)))
+            out.append((m[0] - geo.ORIGIN_E, geo.ORIGIN_N - m[1], base * 10, (low or 0) * 10, (high + (crown or 0) * 0.5) * 10, STYLES.index(style), rgb565(wall), np.rint((c - m) * [10, -10]).astype(int), luck(number)))
     return out
 
 
 def far_houses(con: sqlite3.Connection) -> np.ndarray:
-    """Bigger buildings as turned boxes: x, z, base (dm), width, length, turn, height (dm), style."""
+    """All lower buildings as turned boxes: x, z, base (dm), width, length (0.5 m), turn, height (dm), style, roof colour, height of a sloping roof (dm), luck, wall colour."""
     from .buildings import STYLES
-    rows = con.execute(f"SELECT geom, base_m, low_m, height_m, style FROM buildings WHERE NOT ({TOWER}) AND (height_m >= 9 OR style IN ('factory','mall','public','school','carpark'))").fetchall()
+    from .tiles3d import luck, rgb565
+    rows = con.execute(f"SELECT geom, base_m, low_m, height_m, style, roof, roof_m, roof_rgb, id, wall_rgb FROM buildings WHERE NOT ({TOWER}) AND height_m >= 2.8").fetchall()
     if not rows:
-        return np.empty((0, 8))
+        return np.empty((0, 12))
     g = shapely.from_wkb(np.array([r[0] for r in rows], dtype=object))
     area = shapely.area(g)
-    high = np.array([r[3] for r in rows])
-    big = (area * high > 2600) & (area > 90)
-    box = shapely.minimum_rotated_rectangle(g[big])
+    big = np.flatnonzero(area > 30)
+    c, own = shapely.get_coordinates(shapely.minimum_rotated_rectangle(g[big]), return_index=True)
+    first = np.searchsorted(own, np.arange(len(big)))
     out = []
-    for b, a, k in zip(box, area[big], np.flatnonzero(big)):
-        c = shapely.get_coordinates(b)
-        if len(c) < 5:
-            continue
-        s, t = c[1] - c[0], c[2] - c[1]
+    for k, at in zip(big.tolist(), first.tolist()):
+        q = c[at:at + 4]
+        s, t = q[1] - q[0], q[2] - q[1]
         w, l = np.hypot(*s), np.hypot(*t)
-        shrink = np.sqrt(max(0.35, a / max(w * l, 1)))  # an L or U shape gets a smaller box
-        m = c[:4].mean(axis=0)
+        if w < 0.5 or l < 0.5:
+            continue
+        shrink = np.sqrt(max(0.35, area[k] / max(w * l, 1)))  # an L or U shape gets a smaller box
+        m = q.mean(axis=0)
         turn = np.degrees(np.arctan2(t[0], t[1])) % 180
-        out.append((m[0] - geo.ORIGIN_E, geo.ORIGIN_N - m[1], (rows[k][1] + rows[k][2]) * 10, w * shrink * 2, l * shrink * 2, turn / 180 * 256, (rows[k][3] - rows[k][2]) * 10, STYLES.index(rows[k][4])))
+        _, base, low, high, style, roof, rise, colour, number, wall = rows[k]
+        up = 0.0 if roof in (None, "flat") else rise or min(3.2, min(w, l) * 0.28)
+        out.append((m[0] - geo.ORIGIN_E, geo.ORIGIN_N - m[1], (base + low) * 10, min(255, w * shrink * 2), min(255, l * shrink * 2), turn / 180 * 256, (high - low) * 10, STYLES.index(style), rgb565(colour), min(255, up * 10), luck(number), rgb565(wall)))
     return np.array(out)
 
 
@@ -260,7 +264,7 @@ def pack(con: sqlite3.Connection, out: Path | None = None, boundary: Path | None
         for r in rows:
             p = geom.unpack(r[3])
             shapes.append(np.column_stack([p[:, 0] + geo.ORIGIN_E, geo.ORIGIN_N - p[:, 2], p[:, 1]]).astype(float))
-        for (name, style, flags, _), line in zip(rows, thin(shapes, SIMPLIFY_M)):
+        for (name, style, flags, _, half), line in zip(rows, thin(shapes, SIMPLIFY_M)):
             number = names.setdefault(name, len(names) + 1) if name else 0
             for piece in tiles.cut_line("", line, size):
                 k = (*piece.tile, group_of(style))
@@ -271,7 +275,7 @@ def pack(con: sqlite3.Connection, out: Path | None = None, boundary: Path | None
                 if len(pts) < 2:
                     continue
                 varint(number, buf)
-                buf += bytes((style, flags))
+                buf += bytes((style, flags, half))  # half the real width in 0.1 m, 0: the usual one
                 varint(len(pts), buf)
                 steps = np.diff(pts, axis=0, prepend=[[0, 0, 0]]).ravel()
                 for v in ((steps << 1) ^ (steps >> 63)).tolist():
@@ -313,7 +317,7 @@ def pack(con: sqlite3.Connection, out: Path | None = None, boundary: Path | None
     out = out or GAME_DATA / "map.bin"
     out.parent.mkdir(parents=True, exist_ok=True)
     text += b" " * (-len(text) % 4)
-    out.write_bytes(gzip.compress(b"SGM2" + struct.pack("<I", len(text)) + text + bytes(body), 9, mtime=0))
+    out.write_bytes(gzip.compress(b"SGM3" + struct.pack("<I", len(text)) + text + bytes(body), 9, mtime=0))
     return out
 
 
@@ -384,11 +388,13 @@ def _world_parts(con: sqlite3.Connection, part) -> dict:
         part("houseSize", h[:, 3:6], "u1")
         part("houseHigh", h[:, 6], "u2")
         part("houseStyle", h[:, 7], "u1")
+        part("houseCoat", h[:, [11, 8]], "u2")
+        part("houseTop", h[:, 9:11], "u1")
     t = towers(con)
     if t:
         part("towerAt", [v[:2] for v in t], "i2")
         part("towerHigh", [v[2:5] for v in t], "i2")
-        part("towerLook", [v[5:7] for v in t], "u2")
+        part("towerLook", [(*v[5:7], v[8]) for v in t], "u2")
         part("towerSize", [len(v[7]) for v in t], "u2")
         part("tower", np.concatenate([v[7] for v in t]), "i2")
     if fit.exists():

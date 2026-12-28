@@ -19,7 +19,7 @@ globalThis.bot = {
   async walk(to, near = 3, max = 1500) {
     const g = this.g;
     await g.city.around(g.me, 330);
-    const r = await g.city.route({ x: g.me.x, y: g.me.y, z: g.me.z }, to);
+    const r = await g.way(to);
     if (!r) throw new Error(`No way to ${to.name ?? JSON.stringify(to)}`);
     let k = 1;
     let stuck = 0;
@@ -185,3 +185,77 @@ globalThis.bot = {
     return true;
   },
 };
+/** Open buildings: walk in by the front door and up the stairs, with the stick, like a person. */
+Object.assign(globalThis.bot, {
+  /** Go to a building of some kinds near a place and stand in front of its door. */
+  async house(near, styles, nth = 0) {
+    const g = this.g;
+    await g.city.around(near, 420);
+    const all = [...g.city.near('doors', near, 400)].filter((d) => styles.includes(d.style)).sort((a, b) => Math.hypot(a.x - near.x, a.z - near.z) - Math.hypot(b.x - near.x, b.z - near.z));
+    const d = all[nth];
+    if (!d) throw new Error('No such building here');
+    if (g.spot.at === 'room') g.leaveRoom();
+    Object.assign(g.me, { x: d.x, y: d.y + 1, z: d.z, v: 0, vy: 0 });
+    g.settled = false;
+    for (let i = 0; i < 80 && !(g.surface.ready(d.x, d.z) && g.rooms.openAt(d)); i++) { g.world.frame(g.clock.t, 60); await this.idle(120); }
+    const open = g.rooms.openAt(d);
+    if (!open) throw new Error(`${d.name || 'The building'} did not open`);
+    const P = open.plan;
+    const at = (u, v) => ({ x: open.t.x + P.toX(u, v), z: open.t.z + P.toZ(u, v) });
+    if (P.door) {
+      const s = P.shells[P.door.shell];
+      const out = P.porch + 1.6;
+      Object.assign(g.me, { x: open.t.x + P.door.x + s.nx * out, y: P.door.land + 0.3, z: open.t.z + P.door.z + s.nz * out, v: 0, vy: 0 });
+      g.cam.yaw = Math.atan2(-s.nx, s.nz);
+      await this.run(1);
+    }
+    return { d, open, P, at };
+  },
+  /** Push the stick towards a place. */
+  async push(to, near = 0.35, max = 14) {
+    const g = this.g;
+    for (let t = 0; t < max; t += 0.05) {
+      const [dx, dz] = [to.x - g.me.x, to.z - g.me.z];
+      if (Math.hypot(dx, dz) < near) { g.input.stick = { x: 0, y: 0 }; return true; }
+      g.cam.yaw = Math.atan2(dx, -dz);
+      g.input.stick = { x: 0, y: Math.hypot(dx, dz) < 0.8 ? 0.5 : 1 };
+      g.step(0.05);
+      if (Math.round(t * 20) % 40 === 0) await new Promise((q) => setTimeout(q, 0));
+    }
+    g.input.stick = { x: 0, y: 0 };
+    return false;
+  },
+  /** The free cells from the front door to a place on the same storey. */
+  path(P, st, u, v) {
+    const { cell: c, nu, nv, bounds: b } = P;
+    const w = P.ways(st);
+    const near = (u, v) => { let [best, far] = [-1, 1e9]; for (let i = 0; i < w.length; i++) if (w[i]) { const d = Math.hypot(b.u0 + ((i % nu) + 0.5) * c - u, b.v0 + (Math.floor(i / nu) + 0.5) * c - v); if (d < far) [best, far] = [i, d]; } return best; };
+    const a = P.arrive(st.k);
+    const [from, to] = [near(a.u, a.v), near(u, v)];
+    if (from < 0 || to < 0) return null;
+    const back = new Map([[to, to]]);
+    for (const q = [to]; q.length;) { const i = q.shift(); if (i === from) break; for (const j of [i + 1, i - 1, i + nu, i - nu]) if (w[j] && !back.has(j)) { back.set(j, i); q.push(j); } }
+    if (!back.has(from)) return null;
+    const out = [];
+    for (let i = from; ; i = back.get(i)) { out.push([b.u0 + ((i % nu) + 0.5) * c, b.v0 + (Math.floor(i / nu) + 0.5) * c]); if (i === to) break; }
+    return out;
+  },
+  /** In by the door and up one storey. */
+  async upstairs(h) {
+    const g = this.g;
+    const { P, at, open } = h;
+    const k = P.door.storey;
+    const inn = P.arrive(k);
+    if (!(await this.push(at(inn.u, inn.v), 0.5))) throw new Error(`Could not walk in: ${Math.hypot(at(inn.u, inn.v).x - g.me.x, at(inn.u, inn.v).z - g.me.z).toFixed(1)} m left`);
+    if (g.within?.open !== open) throw new Error('Not inside');
+    if (!P.stairs || k + 1 >= P.count) return 'one floor';
+    const s = P.stairs;
+    const st = open.parts.get(k)?.storey ?? P.storey(k);
+    const way = this.path(P, st, ...P.stairAt(-0.6, s.wide / 2));
+    if (!way) throw new Error('No way to the stairs');
+    for (const [i, [u, v]] of way.entries()) if (i % 3 === 0 || i === way.length - 1) if (!(await this.push(at(u, v), 0.45, 6))) throw new Error(`Stuck on the way to the stairs, point ${i} of ${way.length}`);
+    for (const [a, b] of [[-0.6, s.wide / 2], [0.5, s.wide / 2], [1 + s.run + s.rest / 2, s.wide / 2], [1 + s.run + s.rest / 2, s.wide * 1.5 + 0.1], [0.5, s.wide * 1.5 + 0.1], [-0.6, s.wide * 1.5 + 0.1]]) if (!(await this.push(at(...P.stairAt(a, b)), 0.3, 9))) throw new Error(`Stuck on the stairs at ${a.toFixed(1)}, ${b.toFixed(1)}: height ${(g.me.y - P.floorY[k]).toFixed(1)} of ${(P.floorY[k + 1] - P.floorY[k]).toFixed(1)}`);
+    if (Math.abs(g.me.y - P.floorY[k + 1]) > 0.3) throw new Error(`Not upstairs: ${(g.me.y - P.floorY[k + 1]).toFixed(1)}`);
+    return `level ${k + 2}`;
+  },
+});

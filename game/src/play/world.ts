@@ -21,6 +21,9 @@ export const LEVELS: Level[] = [
   { name: 'Ultra', ratio: 2, full: 900, simple: 2600, trees: { near: 320, far: 2200, room: 26000 }, paths: 6000, shadow: 4096, shadowM: 260, people: 200, cars: 90 },
 ];
 
+/** A building is left out when it is this many times farther away than it is high: then it is only a pixel or two on the screen. */
+const HOUSE_FAR: Record<Level['name'], number> = { Low: 420, Medium: 650, High: 900, Ultra: 1200 };
+
 const c = (h: number) => new Color(h);
 /** Sky colours by height of the sun in degrees: overhead, horizon, sunlight, strength of sun, strength of sky. */
 const HOURS: [number, Color, Color, Color, number, number][] = [
@@ -57,6 +60,8 @@ export class World {
   /** Below ground there is no sun and no sky. */
   deep = false;
   indoors = false;
+  /** The player is inside an open building: no rain there. */
+  covered = false;
   scale = 1;
   ms = 30;
   flash = 0;
@@ -109,7 +114,7 @@ export class World {
     this.sea.renderOrder = -1;
     this.far = new Far(mapFile, this.city.mask.texture);
     this.network = new Network(mapFile, new Color(0xa3ac86), this.city.mask.texture);
-    Object.assign(this.network.show, { paths: false, tracks: false, soon: false });
+    this.network.show.soon = false;
     this.pools = new Pools(level.trees, true);
     for (const m of this.pools.children as InstancedMesh[]) m.castShadow = true;
     this.rain = this.makeRain();
@@ -264,13 +269,15 @@ void main() {
     mood.uSkyC.value.copy(this.hemi.color).multiplyScalar((this.hemi.intensity * 0.92 + this.fill.intensity) / Math.PI);
     mood.uFogM.value = mix(52000, 3600, clamp(w.rain * 0.9 + w.haze, 0, 1));
     mood.uHour.value = hourOf(t);
+    const hour = hourOf(t);
+    mood.uRoom.value = mix(0.2, hour > 23.5 || hour < 5.5 ? 0.3 : 0.55, this.night);
     mood.uWet.value = this.deep ? 0 : w.wet * 0.95;
     mood.uAir.value.copy(low).lerp(top, 0.4);
     this.fog.color.copy(low);
     this.fog.near = mix(900, 120, clamp(w.rain * 0.9 + w.haze, 0, 1));
     this.fog.far = mix(26000, 2600, clamp(w.rain * 0.9 + w.haze, 0, 1));
     this.scene.background = low;
-    this.rain.visible = w.rain > 0.02 && !this.deep && !this.indoors;
+    this.rain.visible = w.rain > 0.02 && !this.deep && !this.indoors && !this.covered;
     const r = (this.rain.material as unknown as ShaderMaterial).uniforms;
     r.uRain.value = w.rain;
     r.uEye.value.copy(eye);
@@ -311,7 +318,7 @@ void main() {
         this.pools.update(eye, [...this.city.tiles.values()], this.city.version);
         this.far.thrift = this.level.name === 'Low' ? 2.2 : 1;
         this.far.leavesFrom.value = this.level.trees.far * 0.6;
-        this.far.update(eye, seen, (away) => Math.max(this.level.name === 'Low' ? 12 : 0, away / (this.level.name === 'Low' ? 300 : 800)));
+        this.far.update(eye, seen, (away) => away / HOUSE_FAR[this.level.name]);
       } else this.scene.background = new Color(0x14181a);
       this.light(eye);
     } else this.scene.background = new Color(0x1d2224);
