@@ -7,11 +7,13 @@ import type { XZ } from '../sim/planner';
 
 export interface Lane { id: number; track: Track; cls: number; speed: number; idx: number; bus: boolean; stop: number; light: Light | null; zebra: boolean; to: number[]; turn: number[] }
 export interface Node { x: number; y: number; z: number; links: Link[] }
-export interface Link { a: Node; b: Node; track: Track; kind: number; covered: boolean; cross: Cross | null | undefined }
+export interface Link { a: Node; b: Node; track: Track; kind: number; covered: boolean; cross: Cross | null | undefined; /** Streets with only a middle line: metres to the left for those who go forward and back, and whether a pavement is there. */ off: [number, number]; safe: boolean }
 export interface Cross { x: number; y: number; z: number; light: Light | null; zebra: boolean; busy: number }
 export interface Door { x: number; y: number; z: number; name: string; style: number; storeys: number }
 export interface Signal { x: number; y: number; z: number; heading: number; light: Light }
-export interface Cell { key: string; lanes: Lane[]; links: Link[]; doors: Door[]; signals: Signal[]; cross: Cross[] }
+/** One head of a traffic light. `kind`: 0 on a post, 1 over the road, 2 for people on foot, 3 a coloured arrow, 4 a green arrow. It faces `heading`. */
+export interface Head { x: number; y: number; z: number; kind: number; heading: number; light: Light }
+export interface Cell { key: string; lanes: Lane[]; links: Link[]; doors: Door[]; signals: Signal[]; cross: Cross[]; heads: Head[] }
 
 /** How much longer each kind of way feels: footway, steps, cycle path, track, small street, main road, lift, link, station. */
 /** The ways inside a station are only straight lines to its middle. Nobody can walk along them outdoors, so they are the very last choice. */
@@ -20,7 +22,7 @@ const DM = 0.1;
 
 /** Turn one tile file into objects. */
 export function parseCell(t: Tile, nodeAt: (x: number, y: number, z: number) => Node): Cell {
-  const cell: Cell = { key: t.key, lanes: [], links: [], doors: [], signals: [], cross: [] };
+  const cell: Cell = { key: t.key, lanes: [], links: [], doors: [], signals: [], cross: [], heads: [] };
   const world = (a: ArrayLike<number>, from: number, n: number): Float32Array => {
     const p = new Float32Array(n * 3);
     for (let i = 0; i < n; i++) {
@@ -39,13 +41,13 @@ export function parseCell(t: Tile, nodeAt: (x: number, y: number, z: number) => 
       stop: stop[i] === 65535 ? -1 : stop[i] / 10, light: p < 20 ? { junction: lit[i * 3], mask: lit[i * 3 + 1], phase: p } : null, zebra: p === 254, to: Array.from(to.subarray(l, l + count[i])), turn: Array.from(turn.subarray(l, l + count[i])),
     });
   }
-  const [walk, walkSize, kind] = [t.get('walk'), t.get('walkSize'), t.get('walkKind')];
+  const [walk, walkSize, kind, off] = [t.get('walk'), t.get('walkSize'), t.get('walkKind'), t.get('walkOff')];
   for (let i = 0, at = 0; i < walkSize.length; at += walkSize[i++]) {
     const n = walkSize[i];
     const p = world(walk, at, n);
     if (n < 2) continue;
     const e = n * 3 - 3;
-    const link: Link = { a: nodeAt(p[0], p[1], p[2]), b: nodeAt(p[e], p[e + 1], p[e + 2]), track: new Track(p), kind: kind[i] & 15, covered: !!(kind[i] & 16), cross: undefined };
+    const link: Link = { a: nodeAt(p[0], p[1], p[2]), b: nodeAt(p[e], p[e + 1], p[e + 2]), track: new Track(p), kind: kind[i] & 15, covered: !!(kind[i] & 16), cross: undefined, off: [(off[i * 2] ?? 23) >> 1, (off[i * 2 + 1] ?? 23) >> 1].map((v) => v / 5) as [number, number], safe: !!((off[i * 2] ?? 0) & 1) };
     if (link.track.length < 0.05 && link.kind !== 6) link.track = new Track(new Float32Array([p[0], p[1], p[2], p[0] + 0.05, p[e + 1], p[2]]));
     cell.links.push(link);
     link.a.links.push(link);
@@ -60,6 +62,11 @@ export function parseCell(t: Tile, nodeAt: (x: number, y: number, z: number) => 
   for (let i = 0; i * 3 < sig.length; i++) {
     const p = world(sig, i, 1);
     cell.signals.push({ x: p[0], y: p[1], z: p[2], heading: (si[i * 4 + 3] / 128) * Math.PI, light: { junction: si[i * 4], mask: si[i * 4 + 1], phase: si[i * 4 + 2] } });
+  }
+  const [hd, hi] = [t.get('head'), t.get('headInfo')];
+  for (let i = 0; i * 3 < hd.length; i++) {
+    const p = world(hd, i, 1);
+    cell.heads.push({ x: p[0], y: p[1], z: p[2], kind: hi[i * 5], heading: (hi[i * 5 + 4] / 128) * Math.PI, light: { junction: hi[i * 5 + 1], mask: hi[i * 5 + 2], phase: hi[i * 5 + 3] } });
   }
   const [cr, ci] = [t.get('cross'), t.get('crossInfo')];
   for (let i = 0; i * 3 < cr.length; i++) {
@@ -125,7 +132,7 @@ export class CityData {
         }
     }
   }
-  *near<K extends 'lanes' | 'links' | 'doors' | 'signals' | 'cross'>(what: K, p: XZ, r: number): Generator<Cell[K][number]> {
+  *near<K extends 'lanes' | 'links' | 'doors' | 'signals' | 'cross' | 'heads'>(what: K, p: XZ, r: number): Generator<Cell[K][number]> {
     const seen = new Set<string>();
     for (let x = p.x - r; x < p.x + r + 499; x += 500) for (let z = p.z - r; z < p.z + r + 499; z += 500) {
       const key = CityData.key(Math.min(x, p.x + r), Math.min(z, p.z + r));

@@ -15,6 +15,9 @@ import { Interiors } from './interiors';
 import { Fronts } from './fronts';
 import { Input } from './input';
 import { type Mover, Movers } from './movers';
+import { Planes } from './planes';
+import { Ships } from './ships';
+import { type Flying, type Sailing_, Travels } from './travel';
 import { PlatformKit } from './platform';
 import { makeRoom, type Room, type RoomInfo, shopName_ } from './exports';
 import { read, type Store, write } from './saves';
@@ -30,7 +33,7 @@ import { glowPicture, type Level, World } from './world';
 import { type Cents, clamp, Clock, clockText, dateOf, DAY, dayOf, far, hourOf, longDate, luck, money, pick } from '../sim/core';
 import { goodsFor, hoursText, isShop, openAt, shopName } from '../sim/goods';
 import { type JobKind, JOBS, Life } from '../sim/life';
-import { AMBER, light, RED } from '../sim/lights';
+import { AMBER, GREEN, light, RED, walkTime } from '../sim/lights';
 import type { Mode } from '../sim/money';
 import { person } from '../sim/people';
 import { type Itinerary, type Place, Planner, type Step, taxiFare } from '../sim/planner';
@@ -45,7 +48,8 @@ export type At =
   | { at: 'platform'; id: number; kit: PlatformKit }
   | { at: 'ride'; m: Mover; car: number; x: number; z: number; deck: number; seat: number; from: number; bell: boolean; start: number }
   | { at: 'drive'; kind: CarKind; mine: boolean; v: number; steer: number; lane: Lane | null; s: number; fast: number; lights: boolean; tilt: number; since: number; metres: number; colour: number }
-  | { at: 'captain'; service: Service; group: Mover; s: number; v: number; next: number; doors: number; score: number[]; harsh: number; started: number; ran: number };
+  | { at: 'captain'; service: Service; group: Mover; s: number; v: number; next: number; doors: number; score: number[]; harsh: number; started: number; ran: number }
+  | Flying | Sailing_;
 export interface Guide { it: Itinerary | null; to: Place; step: number; path: Float32Array | null; text: string; sub: string; asked: boolean }
 interface Prompt { text: string; go: () => void; d: number }
 export interface Shot { at: number; place: string; url: string }
@@ -74,11 +78,14 @@ export class Game {
   readonly festive = new Festive();
   readonly traffic: Traffic;
   readonly movers: Movers;
+  readonly planes: Planes | null;
+  readonly ships: Ships;
+  readonly travels: Travels;
   readonly fleet: Fleet;
   readonly sound = new Sound();
   readonly input: Input;
   readonly hud: Hud;
-  me = { x: 0, y: 0, z: 0, h: 0, v: 0, vy: 0, pose: 'idle' as Pose, old: 'idle' as Pose, blend: 0, phase: 0, stamina: 1, held: 0 };
+  me = { x: 0, y: 0, z: 0, h: 0, v: 0, vy: 0, pose: 'idle' as Pose, old: 'idle' as Pose, blend: 0, phase: 0, oldPhase: 0, lean: 0, stamina: 1, held: 0 };
   cam = { yaw: 0, pitch: -0.12, dist: 3.4, first: false, x: 0, y: 0, z: 0 };
   spot: At = { at: 'street' };
   guide: Guide | null = null;
@@ -143,8 +150,11 @@ export class Game {
     const spot = new MeshBasicMaterial({ map: glowPicture(), transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide });
     const beam = new MeshBasicMaterial({ map: glowPicture('rgba(255,244,214,0.5)', 'rgba(255,240,200,0)'), transparent: true, blending: AdditiveBlending, depthWrite: false, fog: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -10 });
     this.fleet = new Fleet(level.cars + 20, spot, beam);
+    this.planes = this.play.airport && new Planes(this.play.airport, (x, z) => this.world.land(x, z), level.name !== 'Low');
+    this.ships = new Ships(this.play.harbour, this.play.port, (x, z) => this.world.land(x, z));
     this.animals = new Animals((x, z) => this.world.far.cover(x, z), (x, y, z) => this.surface.floor(x, y, z, 0), (x, y, z) => !this.surface.roof(x, y, z));
-    this.world.outside.add(this.rooms, this.movers.group, this.fleet, this.fronts.group, this.animals.group, this.festive.group);
+    this.world.outside.add(this.rooms, this.movers.group, this.fleet, this.fronts.group, this.animals.group, this.festive.group, this.ships);
+    if (this.planes) this.world.outside.add(this.planes);
     this.world.scene.add(this.bodies);
     this.input = new Input(canvas, $('touch'));
     this.hud = new Hud(this.life, this.input);
@@ -158,6 +168,7 @@ export class Game {
     this.shade.renderOrder = 3;
     this.world.outside.add(this.trail, this.signalGroup, this.umbrellas);
     this.world.scene.add(this.shade);
+    this.travels = new Travels(this);
     this.input.onPress = (a) => this.press(a);
     this.life.tell = (from, text) => this.message(from, text);
     this.sound.captions = (text) => this.hud.say(text);
@@ -207,7 +218,8 @@ export class Game {
     // a helper starts the shift behind the counter of the stall or cafe where they work
     const counter = room.uses.find((u) => u.act === 'shop');
     if (counter && ['hawker', 'cafe'].includes(this.life.job.where) && this.closest([this.life.job.where], this.life.home, 9000, false)?.id === info.id) room.uses.push({ ...counter, x: counter.x - 1, label: 'Start work', act: 'work', arg: this.life.job.where, r: 1.3 });
-    const o = real ? { x: back.x, y: back.y + this.life.home.floor * 2.8 + 0.4, z: back.z } : { x: Math.round(back.x), y: -500, z: Math.round(back.z) };
+    const at = info.extra?.at;
+    const o = at ? { ...at } : real ? { x: back.x, y: back.y + this.life.home.floor * 2.8 + 0.4, z: back.z } : { x: Math.round(back.x), y: -500, z: Math.round(back.z) };
     room.group.position.set(o.x, o.y, o.z);
     this.world.inside.add(room.group);
     this.world.indoors = !real;
@@ -217,8 +229,9 @@ export class Game {
     this.cam.pitch = -0.1;
     this.world.deep = false;
   }
-  private leaveNow(): void {
+  leaveNow(): void {
     const s = this.spot;
+    this.travels.gone();
     if (s.at === 'room') {
       s.room.group.removeFromParent();
       s.room.group.traverse((m) => (m as Mesh).geometry?.dispose?.());
@@ -312,6 +325,7 @@ export class Game {
   data(): unknown {
     const s = this.spot;
     const place = s.at === 'room' ? { at: 'room', info: s.info, back: s.back, real: s.real, station: s.station, paid: s.paid, outer: s.outer ? { info: s.outer.info, back: s.outer.back, station: s.outer.station } : null }
+      : s.at === 'flight' ? { at: 'flight', turn: s.q.id, way: s.way } : s.at === 'boat' ? { at: 'boat', route: s.sail.route.id, dir: s.sail.dir, dep: s.sail.dep, seat: s.seat }
       : s.at === 'platform' ? { at: 'platform', id: s.id } : s.at === 'ride' ? { at: 'ride', service: s.m.service.id, dep: s.m.trip.dep, n: s.m.trip.n, car: s.car, x: s.x, z: s.z, deck: s.deck, seat: s.seat, from: s.from, start: s.start, late: this.play.transit.late.get(s.m.key) ?? 0 }
         : s.at === 'drive' ? { at: 'drive', kind: s.kind, mine: s.mine, colour: s.colour } : { at: 'street' };
     const { x, y, z, h } = this.me;
@@ -349,8 +363,10 @@ export class Game {
     this.traffic.cars = [];
     Object.assign(this.me, d.me, { v: 0, vy: 0 });
     Object.assign(this.cam, d.cam);
-    const p = d.place as never as { at: string; info: RoomInfo; back: { x: number; y: number; z: number; h: number }; real: boolean; station: number; paid: boolean; outer: { info: RoomInfo; back: { x: number; y: number; z: number; h: number }; station: number } | null; id: number; service: number; dep: number; n: number; car: number; x: number; z: number; deck: number; seat: number; from: number; start: number; late: number; kind: CarKind; mine: boolean; colour: number };
-    if (p.at === 'room') {
+    const p = d.place as never as { at: string; info: RoomInfo; back: { x: number; y: number; z: number; h: number }; real: boolean; station: number; paid: boolean; outer: { info: RoomInfo; back: { x: number; y: number; z: number; h: number }; station: number } | null; id: number; service: number; dep: number; n: number; car: number; x: number; z: number; deck: number; seat: number; from: number; start: number; late: number; kind: CarKind; mine: boolean; colour: number; turn: string; way: 'out' | 'in'; route: number; dir: 0 | 1 };
+    if (p.at === 'flight') this.travels.resume(p.turn, p.way);
+    else if (p.at === 'boat') this.travels.resumeBoat(p.route, p.dir, p.dep, p.seat);
+    else if (p.at === 'room') {
       if (p.outer) {
         this.enter(p.outer.info, p.outer.back, false, p.outer.station);
         const outer = this.spot as Extract<At, { at: 'room' }>;
@@ -358,6 +374,7 @@ export class Game {
       } else this.enter(p.info, p.back, p.real, p.station);
       (this.spot as Extract<At, { at: 'room' }>).paid = p.paid;
       Object.assign(this.me, d.me);
+      this.travels.welcome();
     } else if (p.at === 'platform') {
       this.toPlatform(p.id);
       Object.assign(this.me, d.me);
@@ -392,6 +409,7 @@ export class Game {
     const s = this.spot;
     if (s.at === 'room') return s.info.kind === 'home' ? `Home, ${this.life.home.name}` : s.station >= 0 ? `${this.play.stations[s.station].name} station` : s.room.title;
     if (s.at === 'platform') return `${this.play.stations[s.kit.p.station].name}, ${LINE_NAME[s.kit.p.line]} platform`;
+    if (s.at === 'flight' || s.at === 'boat') return this.travels.where();
     if (s.at === 'ride') {
       const n = this.stopName(s.m.service, s.m.at.at >= 0 ? s.m.at.at : s.m.at.next);
       return `${s.m.service.kind === 'bus' ? `Bus ${s.m.service.line}` : LINE_NAME[s.m.service.line]}  ·  ${s.m.at.at >= 0 ? 'at' : 'next'} ${n}`;
@@ -526,6 +544,7 @@ export class Game {
       go();
     };
     switch (act) {
+      default: return this.travels.act(act, arg);
       case 'leave': return void fade(() => (s.info.kind === 'home' ? this.leaveHome() : this.leaveRoom()));
       case 'lift': {
         const mine = s.info.name === L.home.name;
@@ -799,6 +818,7 @@ export class Game {
   /** Jump to shortly before a chosen stop. */
   skipRide(): void {
     const s = this.spot;
+    if (s.at === 'flight' || s.at === 'boat') return this.travels.skip();
     if (s.at !== 'ride') return;
     const v = s.m.service;
     const k0 = s.m.at.at >= 0 ? s.m.at.at + 1 : s.m.at.next;
@@ -1422,7 +1442,9 @@ export class Game {
         if (free >= 0) list.push({ d: 0.5, text: 'Sit down', go: () => this.sit() });
         else if (bus && !s.bell) list.push({ d: 1, text: 'Press the bell', go: () => this.ring() });
       }
-    } else if (s.at === 'drive') {
+    } else if (s.at === 'flight') list.push(...this.travels.flightChoices(s));
+    else if (s.at === 'boat') list.push(...this.travels.boatChoices(s));
+    else if (s.at === 'drive') {
       if (Math.abs(s.v) < 1) list.push({ d: 0, text: `Get out${s.mine ? '' : ' and return it'}`, go: () => this.stopDriving() });
       const f = this.closest(['petrol'], me, 25);
       if (f && s.mine && Math.abs(s.v) < 1) list.push({ d: -1, text: 'Fill up', go: () => this.shop('petrol', f.id, shopName('petrol', f.id)) });
@@ -1439,7 +1461,7 @@ export class Game {
       const d = this.movers.door(me, 3);
       if (d) list.push({ d: -2, text: `Board bus ${d.m.service.line} to ${d.m.service.to}`, go: () => this.board(d) });
       const w = this.crowd.near(me, 2);
-      if (w && !w.follow) add(w.x, w.z, 2, `Talk to ${w.who.age < 13 ? 'the child' : w.who.sex === 'f' ? 'her' : 'him'}`, () => this.talk(w), -0.6);
+      if (w) add(w.x, w.z, 2, `Talk to ${w.who.age < 13 ? 'the child' : w.who.sex === 'f' ? 'her' : 'him'}`, () => this.talk(w), -0.6);
       for (const [i, st] of this.nearStations()) st.exits.forEach((e, k) => Math.abs(e.y - me.y) < 4 && add(e.x, e.z, 4.6, `Enter ${st.name} station, Exit ${e.label.split(' ')[0]}`, () => {
         if (hourOf(t) > 0.7 && hourOf(t) < 5.2) return this.hud.toast('The station is closed. The first train is at about 5:30.');
         void fade(() => this.enterStation(i, k));
@@ -1463,6 +1485,7 @@ export class Game {
           void fade(() => this.enter({ kind: p.kind === 'hawker' && !p.name ? 'kopitiam' : p.kind, id: p.id, name: p.kind === 'hawker' && !p.name ? shopName('hawker', p.id) : name, kinds }, f ? { x: f.x, y: f.y, z: f.z, h: f.turn } : { x: p.x, y: me.y, z: p.z, h: this.me.h + Math.PI }));
         });
       }
+      this.travels.look(add);
       const home = this.life.home;
       add(home.x, home.z, 6, 'Go home', () => void fade(() => this.goHome()), 1.5);
       for (const q of this.city.near('doors', me, 12)) {
@@ -1544,9 +1567,12 @@ export class Game {
   }
 
   // ---- moving ----
+  setPose(p: Pose): void {
+    this.pose(p);
+  }
   private pose(p: Pose): void {
     if (this.me.pose === p) return;
-    [this.me.old, this.me.pose, this.me.blend] = [this.me.pose, p, 1];
+    [this.me.old, this.me.oldPhase, this.me.pose, this.me.blend] = [this.me.pose, this.me.phase, p, 1];
   }
   /** The direction the player asks for, in world metres per second. */
   private wish(speed: number): { x: number; z: number } {
@@ -1562,6 +1588,7 @@ export class Game {
     n.link.track.place(n.d, q);
     return Math.abs(q.y - y) < 2.6;
   }
+  private lastH = 0;
   private walkStep(dt: number): void {
     const me = this.me;
     const s = this.spot;
@@ -1605,7 +1632,8 @@ export class Game {
       }
       const climb = this.climb;
       climb.over -= dt;
-      let free = this.surface.push(x, me.y, z, 0.32, 1.7, climb.over > 0);
+      const below = s.at === 'street' && !this.within && me.y < this.world.land(x, z) - 1.5;
+      let free = this.surface.push(x, me.y, z, 0.32, 1.7, climb.over > 0, below);
       // a fence or a garden wall: whoever keeps walking, or jumps, climbs over it
       if (free.fence > 0 && free.fence < 2.6 && s.at === 'street' && want > 0.3) {
         climb.push += dt;
@@ -1639,7 +1667,12 @@ export class Game {
       }
     }
     const still = me.v < 0.15;
-    this.pose(still ? (this.phoneOpen ? 'phone' : this.talkTo ? 'talk' : 'idle') : me.v > 2.6 ? 'run' : 'walk');
+    const wet = this.world.sky?.rain > 0.08 && this.life.has('umbrella') && s.at === 'street' && !this.world.covered;
+    const gait = me.v > 2.6 ? 'run' : wet ? 'walkbrolly' : this.phoneOpen ? 'walkphone' : me.blend > 0 && me.pose.startsWith('walk') ? me.pose : this.bodies.gait(this.life.look, me.v, ['walk', 'walk3', 'fast']);
+    this.pose(still ? (this.phoneOpen ? 'phone' : this.talkTo ? 'talk' : 'idle') : gait);
+    const swing = clamp((angle(me.h, this.lastH) / Math.max(dt, 1e-3)) * me.v * 0.03, -0.14, 0.14);
+    me.lean += (swing - me.lean) * Math.min(1, dt * 6);
+    this.lastH = me.h;
     if (!still) {
       this.steps += me.v * dt;
       if (this.steps > (me.v > 2.6 ? 1.3 : 0.74)) {
@@ -1658,6 +1691,7 @@ export class Game {
   }
 
   private camera(dt: number): void {
+    this.travels.frame();
     const c = this.cam;
     const cam = this.world.camera;
     const inp = this.input;
@@ -1670,6 +1704,7 @@ export class Game {
       inp.zoom = 0;
     }
     if (s.at === 'drive' && Math.abs(s.v) > 2) c.yaw += clamp(angle(this.me.h, c.yaw), -1, 1) * Math.min(1, dt * 1.6);
+    if (this.travels.camera()) return;
     const me = this.me;
     const seat = me.pose === 'sit' && s.at !== 'drive';
     const eye = s.at === 'captain' ? 1.35 : s.at === 'drive' ? (s.kind === 'bike' ? 1.35 : 1.2) : seat ? 1.18 : 1.6 * this.life.look.size;
@@ -1723,11 +1758,17 @@ export class Game {
   private draw(t: number): void {
     const cam = this.world.camera;
     const eye = cam.position;
+    if (!this.world.indoors && !this.world.deep) {
+      this.planes?.update(eye, t, this.spot.at === 'flight' ? this.spot.q : null, this.cam.first);
+      this.ships.update(eye, t);
+    }
+    if (this.planes) this.planes.visible = !this.world.deep;
+    this.ships.visible = !this.world.deep;
     const me = this.me;
     this.bodies.begin(eye.x, eye.z);
     const s = this.spot;
-    const first = eye.distanceTo(new Vector3(me.x, me.y + 1.5, me.z)) < 0.75;
-    if (!first && !(s.at === 'drive' && s.kind !== 'bike') && s.at !== 'captain') this.bodies.put(this.life.look, me.x, me.y + (s.at === 'drive' ? 0.32 : 0), me.z, me.h, me.pose, me.phase, 1, me.blend > 0 ? me.old : null, me.blend);
+    const first = s.at === 'flight' || eye.distanceTo(new Vector3(me.x, me.y + 1.5, me.z)) < 0.75;
+    if (!first && !(s.at === 'drive' && s.kind !== 'bike') && s.at !== 'captain') this.bodies.put(this.life.look, me.x, me.y + (s.at === 'drive' ? 0.32 : 0), me.z, me.h, me.pose, me.phase, 1, me.blend > 0 ? me.old : null, me.blend, me.pose === 'sit' ? 0 : me.lean, me.v > 2.6 ? 0.06 : 0, me.oldPhase);
     const shadows: number[] = [];
     const under = (x: number, y: number, z: number) => shadows.push(x, y, z, 0.42, 0.42, 0, 0.5);
     if (!first && s.at !== 'drive') under(me.x, me.y, me.z);
@@ -1773,6 +1814,10 @@ export class Game {
       this.fleet.end();
       this.signals(eye, t);
       this.brollies(eye);
+      for (const q of this.travels.aboard()) {
+        const l = this.lookOf(q.seed, q.role);
+        this.bodies.put(l, q.x, q.y, q.z, q.h, q.pose, t / this.bodies.seconds(l.who, q.pose) + luck(q.seed), Math.hypot(q.x - eye.x, q.z - eye.z), null, 0, 0, q.pitch);
+      }
     }
     this.bodies.end();
     this.discs(shadows);
@@ -1815,22 +1860,29 @@ export class Game {
     this.shade.geometry.dispose();
     this.shade.geometry = g;
   }
-  /** The lamps of traffic lights near the player, in the colour they show now. */
+  /** The lamps of traffic lights near the player, in the colour they show now. They sit in the heads that LTA has mapped. */
   private signals(eye: Vector3, t: number): void {
     const p: number[] = [];
     const c: number[] = [];
-    for (const s of this.city.near('signals', eye, 160)) {
-      const d = Math.hypot(s.x - eye.x, s.z - eye.z);
-      if (d > 160) continue;
-      const now = light(s.light, t);
-      const col = now === RED ? [1, 0.12, 0.08] : now === AMBER ? [1, 0.62, 0.05] : [0.1, 1, 0.45];
+    for (const s of this.city.near('heads', eye, 190)) {
+      const [ex, ez] = [eye.x - s.x, eye.z - s.z];
+      const d = Math.hypot(ex, ez);
       const [fx, fz] = [Math.sin(s.heading), -Math.cos(s.heading)];
-      const size = 0.13 + d * 0.0011;
-      // on the left of the stop line, looking back at the cars
-      for (const [side, up] of [[-2.6, 2.75], [1.6, 5.6]]) {
-        const [x, y, z] = [s.x - fz * side + fx * 1.2, s.y + up + (now === RED ? 0.34 : now === AMBER ? 0 : -0.34), s.z + fx * side + fz * 1.2];
-        for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, -1], [1, 1], [-1, 1]]) {
-          p.push(x - fz * a * size, y + b * size, z + fx * a * size);
+      if (d > 190 || ex * fx + ez * fz < 0) continue; // seen from behind
+      const walk = s.kind === 2;
+      const left = walk ? walkTime(s.light, t) : 0;
+      const now = walk ? (left > 0 ? GREEN : RED) : light(s.light, t);
+      if ((s.kind === 4 && now !== GREEN) || (walk && left > 0 && left < 6 && t % 1 > 0.5)) continue; // the green man blinks at the end
+      const col = now === RED ? [1, 0.1, 0.07] : now === AMBER ? [1, 0.6, 0.04] : [0.08, 1, 0.42];
+      const land = this.world.land(s.x, s.z);
+      const step = now === RED ? (walk ? 1 : 2) : now === AMBER ? 1 : 0;
+      const y = (Math.abs(land - s.y) < 0.7 ? land : s.y) + LENS[s.kind]! + step * 0.34;
+      const size = Math.min(0.13 + d * 0.0006, 0.24);
+      const [x, z] = [s.x + fx * 0.2, s.z + fz * 0.2];
+      for (let k = 0; k < 8; k++) {
+        for (const a of [null, k, k + 1]) {
+          const [u, v] = a === null ? [0, 0] : [Math.cos((a * Math.PI) / 4) * size, Math.sin((a * Math.PI) / 4) * size];
+          p.push(x - fz * u, y + v, z + fx * u);
           c.push(...col);
         }
       }
@@ -1964,12 +2016,13 @@ export class Game {
     const w = weather(t);
     const s = this.spot;
     const out = s.at === 'street' || s.at === 'drive';
-    this.life.step(game, s.at === 'ride' || this.seated ? 1 : this.me.v > 2.6 && s.at !== 'drive' ? 4 : this.me.v > 0.2 ? 2 : 1.2, out && !this.within ? w.temp : 26, s.at === 'street' && !this.within && !this.life.has('umbrella') && !this.world.deep ? w.rain : 0);
+    this.life.step(game, s.at === 'ride' || s.at === 'flight' || s.at === 'boat' || this.seated ? 1 : this.me.v > 2.6 && s.at !== 'drive' ? 4 : this.me.v > 0.2 ? 2 : 1.2, out && !this.within ? w.temp : 26, s.at === 'street' && !this.within && !this.life.has('umbrella') && !this.world.deep ? w.rain : 0);
     const ph = this.life.phone;
     ph.battery = clamp(ph.battery + (s.at === 'room' && s.info.kind === 'home' ? game / 60 : -(game / 3600) * (this.phoneOpen ? 9 : 2.2)), 0, 100);
     if (ph.battery <= 0 && this.phoneOpen) this.togglePhone(false);
     this.me.blend = Math.max(0, this.me.blend - dt * 5);
-    this.me.phase += this.me.pose === 'walk' ? (this.me.v * dt) / (1.45 * this.life.look.size) : this.me.pose === 'run' ? (this.me.v * dt) / (2.66 * this.life.look.size) : dt / this.bodies.seconds(this.life.look.who, this.me.pose);
+    this.me.phase += GOING.test(this.me.pose) ? (this.me.v * dt) / this.bodies.stride(this.life.look, this.me.pose) : dt / this.bodies.seconds(this.life.look.who, this.me.pose);
+    this.me.oldPhase += GOING.test(this.me.old) ? (this.me.v * dt) / this.bodies.stride(this.life.look, this.me.old) : dt / this.bodies.seconds(this.life.look.who, this.me.old);
     // everything that is in the way of cars and buses
     const blocks: Block[] = [];
     this.crowd.blocks(blocks);
@@ -1983,11 +2036,13 @@ export class Game {
     if (s.at === 'street' && this.surface.ready(this.me.x, this.me.z)) {
       this.rooms.update(this.me, true, performance.now(), !this.settled);
       this.settled = true;
-    } else if (s.at !== 'room') this.rooms.update(this.me, s.at === 'drive' && Math.abs(s.v) < 3, performance.now());
+    } else if (s.at !== 'room' && s.at !== 'flight' && s.at !== 'boat') this.rooms.update(this.me, s.at === 'drive' && Math.abs(s.v) < 3, performance.now());
     this.within = s.at === 'street' ? this.rooms.where(this.me) : null;
     this.world.covered = !!this.within;
     if (!inside) this.movers.step(Math.min(0.1, game), t, s.at === 'ride' ? s.m.cars[s.car] : this.me, this.city, others.filter((b) => b.long !== 12), s.at === 'ride' ? s.m.key : null);
     if (s.at === 'ride') this.rideStep(dt);
+    else if (s.at === 'flight') this.travels.flight(dt);
+    else if (s.at === 'boat') this.travels.boat();
     else {
       this.lastTurn = s.at === 'captain' ? this.lastTurn : null;
       if (s.at === 'drive') this.driveStep(dt);
@@ -2000,7 +2055,7 @@ export class Game {
       const [dx, dz] = [x - cam.x, z - cam.z];
       return (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.35;
     };
-    if (!inside && !this.world.deep && !(s.at === 'room')) {
+    if (!inside && !this.world.deep && s.at !== 'room' && s.at !== 'flight' && s.at !== 'boat') {
       this.traffic.grip = 1 - w.rain * 0.25;
       const honks = this.traffic.honks;
       this.traffic.step(Math.min(0.1, game), t, this.me, blocks, (l) => {
@@ -2019,7 +2074,7 @@ export class Game {
     if (this.slow <= 0) {
       this.slow = 0.22;
       const where = this.outdoors();
-      void this.city.around(where, s.at === 'ride' || s.at === 'drive' || s.at === 'captain' ? 520 : 330);
+      if (s.at !== 'flight' && s.at !== 'boat') void this.city.around(where, s.at === 'ride' || s.at === 'drive' || s.at === 'captain' ? 520 : 330);
       this.city.trim(where, 1900);
       if (this.frames % 3 === 0) this.survey();
       if (s.at === 'street' || s.at === 'drive' || s.at === 'captain') this.fronts.update(this.placesNear, this.me, (x, z) => this.world.land(x, z));
@@ -2028,7 +2083,7 @@ export class Game {
       this.look();
       if (s.at === 'street' || s.at === 'drive') this.surface.warm(this.me.x, this.me.z);
       this.guideStep();
-      this.hud.update(t, w.name, w.temp, this.where(), s.at === 'drive' ? Math.abs(s.v) * 3.6 : s.at === 'captain' ? s.v * 3.6 : s.at === 'ride' ? s.m.v * 3.6 : null);
+      this.hud.update(t, w.name, w.temp, this.where(), s.at === 'drive' ? Math.abs(s.v) * 3.6 : s.at === 'captain' ? s.v * 3.6 : s.at === 'ride' ? s.m.v * 3.6 : s.at === 'flight' || s.at === 'boat' ? this.travels.speed() * 3.6 : null);
       if (s.at === 'platform') s.kit.show(t);
       this.social.step(t, (f, x) => this.message(f, x));
       this.errands(t);
@@ -2047,7 +2102,7 @@ export class Game {
         this.saveAt = this.clock.t;
       }
       const green = this.closestPark();
-      this.sound.update({ traffic: clamp(this.traffic.cars.length / this.level.cars, 0, 1) * (this.world.deep ? 0 : 1), crowd: inside ? 0.7 : clamp(this.crowd.walkers.length / 40, 0, 1), rain: w.rain, park: green, hour: hourOf(t), indoors: inside ? s.info.kind : '', tunnel: this.world.deep, train: s.at === 'ride' && s.m.service.kind === 'train' ? 1 : 0, bus: (s.at === 'ride' && s.m.service.kind === 'bus') || s.at === 'captain' ? 1 : 0, car: s.at === 'drive' ? 1 : 0, speed: s.at === 'ride' ? s.m.v : this.me.v, roof: s.at === 'street' && w.rain > 0 && this.surface.roof(this.me.x, this.me.y, this.me.z), night: this.world.night }, performance.now() / 1000);
+      this.sound.update({ traffic: clamp(this.traffic.cars.length / this.level.cars, 0, 1) * (this.world.deep ? 0 : 1), crowd: inside ? 0.7 : clamp(this.crowd.walkers.length / 40, 0, 1), rain: w.rain, park: green, hour: hourOf(t), indoors: inside ? s.info.kind : '', tunnel: this.world.deep, train: s.at === 'ride' && s.m.service.kind === 'train' ? 1 : 0, bus: (s.at === 'ride' && s.m.service.kind === 'bus') || s.at === 'captain' ? 1 : 0, car: s.at === 'drive' || s.at === 'boat' ? 1 : 0, jet: s.at === 'flight' ? 1 : clamp((this.planes?.loud ?? []).reduce((m, q) => Math.max(m, 1 - Math.hypot(q.x - this.me.x, q.y - this.me.y, q.z - this.me.z) / 700), 0), 0, 1) * (inside ? 0.2 : 1), speed: s.at === 'ride' ? s.m.v : s.at === 'flight' || s.at === 'boat' ? this.travels.speed() : this.me.v, roof: s.at === 'street' && w.rain > 0 && this.surface.roof(this.me.x, this.me.y, this.me.z), night: this.world.night }, performance.now() / 1000);
     }
     this.render(dt);
   }
@@ -2107,9 +2162,9 @@ export class Game {
     this.camera(dt);
     const s = this.spot;
     this.gates();
-    this.world.lamp = s.at === 'room' ? (s.real ? 1.5 : 0.1) : s.at === 'ride' ? 1.1 : s.at === 'platform' ? 0.9 : 0;
+    this.world.lamp = s.at === 'room' ? (s.info.kind === 'lounge' ? 0.25 + this.world.night * 0.9 : s.real ? 1.5 : 0.1 + this.world.night * 0.9) : s.at === 'ride' ? 1.1 : s.at === 'platform' ? 0.9 : s.at === 'flight' && this.cam.first ? this.travels.dim() : 0;
     this.draw(this.clock.t);
-    this.world.frame(this.clock.t, s.at === 'drive' || s.at === 'ride' ? 9 : 5);
+    this.world.frame(this.clock.t, s.at === 'drive' || s.at === 'ride' || s.at === 'flight' ? 9 : 5);
     this.frames++;
     if (this.shotWanted) {
       const src = this.world.canvas;
@@ -2128,4 +2183,8 @@ export class Game {
   }
 }
 const BUS_FRONT = 4.95;
+/** Movements that go somewhere. */
+/** Height of the lowest glass above the foot of each kind of traffic light. */
+const LENS = [2.39, 5.39, 2.19, 2.39, 2.39];
+const GOING = /^(walk|slow|stroll|cool|fast|run)/;
 export { JOBS, shopName_ };

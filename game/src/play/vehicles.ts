@@ -1,4 +1,5 @@
 /** Cars, buses and trains, made from simple parts. The shapes are this project's own and follow no real model. Which makes are common comes from makes.ts, and is only told in words. */
+import { outdoor } from '../materials';
 import { BufferAttribute, BufferGeometry, Color, DoubleSide, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, Matrix4, Mesh, MeshBasicMaterial, MeshLambertMaterial, MeshPhongMaterial, Vector3 } from 'three';
 import { Mesher } from '../mesher';
 import { LINE_COLOUR } from '../sim/transit';
@@ -154,6 +155,7 @@ carPaint.onBeforeCompile = (s) => {
 #ifdef USE_INSTANCING_COLOR
 if (min(color.r, min(color.g, color.b)) > 0.985) vColor.rgb *= instanceColor.rgb;
 #endif`);
+  outdoor(s);
 };
 
 /** Draws all cars of one kind together. */

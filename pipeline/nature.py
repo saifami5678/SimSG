@@ -56,6 +56,8 @@ def _osm_kind(t: dict) -> str | None:
         return "golf"
     if lu == "cemetery" or am == "grave_yard":
         return "cemetery"
+    if t.get("industrial") in PORTS:
+        return "paved"
     if lu in ("construction", "brownfield", "landfill", "quarry"):
         return "soil"
     if lu in ("farmland", "farmyard", "orchard", "plant_nursery", "allotments"):
@@ -65,8 +67,10 @@ def _osm_kind(t: dict) -> str | None:
     return None
 
 
+PORTS = ("port", "container_terminal", "shipyard")  # paved all over
+
 # drawn in this order: later ones cover earlier ones
-_ORDER = ["grass", "airfield", "farm", "golf", "cemetery", "soil", "scrub", "wetland", "forest", "sand", "rock", "carpark", "runway", "track", "pitch", "court", "playground", "pool"]
+_ORDER = ["grass", "paved", "airfield", "farm", "golf", "cemetery", "soil", "scrub", "wetland", "forest", "sand", "rock", "carpark", "runway", "track", "pitch", "court", "playground", "pool"]
 
 
 def cover(land, hide=None, src: Path = CLIP, raw: Path = RAW) -> np.ndarray:
@@ -129,9 +133,31 @@ def _scatter(rng, mask: np.ndarray, gap: float) -> np.ndarray:
     return np.concatenate(out)
 
 
-def trees(c: np.ndarray, net_edges, road_h, no_go: list, src: Path = CLIP) -> dict[str, np.ndarray]:
-    """`no_go`: shapes no tree may stand on (roads, paths, tracks, buildings, water)."""
+# Land where nobody plants a tree.
+BARE = ("none", "pitch", "court", "track", "carpark", "runway", "airfield", "playground", "pool", "soil", "farm", "rock")
+
+
+def trees(c: np.ndarray, net_edges, road_h, no_go: list, src: Path = CLIP, posts: np.ndarray | None = None) -> dict[str, np.ndarray]:
+    """`no_go`: shapes no tree may stand on (roads, pavements, paths, tracks, buildings, water, bridges overhead). `posts`: Easting, Northing and the room each lamp, sign or bus stop needs."""
     rng = np.random.default_rng(65)
+    # single pieces, so that each one is quick to test
+    shapes = shapely.get_parts(np.array(no_go, dtype=object))
+    from scipy.spatial import cKDTree
+    near = [(cKDTree(posts[posts[:, 2] == r, :2]), r) for r in np.unique(posts[:, 2])] if posts is not None and len(posts) else []
+
+    def blocked(p, room: float) -> np.ndarray:
+        bad = np.zeros(len(p), bool)
+        if not len(p):
+            return bad
+        points = shapely.STRtree(shapely.points(p))
+        for s in range(0, len(shapes), 100_000):
+            q = shapes[s:s + 100_000]
+            hit = points.query(q, predicate="intersects") if room <= 0 else points.query(q, predicate="dwithin", distance=room)
+            bad[np.unique(hit[1])] = True
+        for tree, r in near:
+            bad |= np.isfinite(tree.query(p, distance_upper_bound=r)[0])
+        return bad
+
     xy, kind, tall, where = [], [], [], []
 
     def add(p, k, lo, hi, tag):
@@ -151,42 +177,50 @@ def trees(c: np.ndarray, net_edges, road_h, no_go: list, src: Path = CLIP) -> di
             l = shapely.LineString(p)
             pts += [tuple(shapely.get_coordinates(l.interpolate(d))[0]) for d in np.arange(0, l.length, 9)]
     add(np.array(pts), rng.choice([0, 1, 2, 3, 4], len(pts), p=[.35, .25, .15, .15, .1]), 8, 15, 0)
-    # 2. roadside trees
+    # 2. roadside trees: in the grass between kerb and footpath, or just behind the footpath, where there is room for them
     side = []
     for e, h in zip(net_edges, road_h):
-        if e.status != "open" or e.bridge or e.tunnel or e.layer or e.cls in ("service", "living_street", "track") or e.tags.get("access") in ("private", "no"):
+        if e.status != "open" or e.bridge or e.tunnel or e.layer or e.cls in ("service", "living_street", "track", "pedestrian") or e.tags.get("access") in ("private", "no"):
             continue
-        gap = 11 if e.cls.split("_")[0] in ("motorway", "trunk", "primary", "secondary") else 13 if e.cls.startswith("tertiary") else 17
+        gap = 13 if e.cls.split("_")[0] in ("motorway", "trunk", "primary", "secondary") else 15 if e.cls.startswith("tertiary") else 22
         size = np.r_[0, np.cumsum(np.hypot(*np.diff(h[:, :2], axis=0).T))]
-        if size[-1] < 26:
+        if size[-1] < 34:
             continue
-        d = np.arange(12, size[-1] - 12, gap)
+        d = np.arange(16, size[-1] - 16, gap)
         if not len(d):
             continue
-        d = d + rng.uniform(-1.5, 1.5, len(d))
+        d = d + rng.uniform(-1.2, 1.2, len(d))
         p = np.column_stack([np.interp(d, size, h[:, k]) for k in (0, 1)])
         q = np.column_stack([np.interp(d + 1, size, h[:, k]) for k in (0, 1)]) - p
         q /= np.maximum(np.hypot(*q.T), 1e-9)[:, None]
         left = np.column_stack([-q[:, 1], q[:, 0]])
-        out = e.width / 2 + rng.uniform(2.6, 3.6)
-        side.append(p + left * (e.shift + out))
-        side.append(p + left * (e.shift - out))
+        for s in (1, -1):
+            # three places to try, from the kerb outwards
+            side.append(np.stack([p + left * (e.shift + s * (e.width / 2 + out)) for out in (1.7, 3.4, 5.6)], axis=1))
     side = np.concatenate(side)
+    tries = side.reshape(-1, 2)
+    free = ~blocked(tries, 1.0) & ~np.isin(at(c, tries[:, 0], tries[:, 1]), [KIND[x] for x in BARE])
+    free = free.reshape(-1, 3)
+    ok = free.any(axis=1)
+    side = side[ok, free[ok].argmax(axis=1)]
     street = at(c, side[:, 0], side[:, 1])
-    k = np.where(np.isin(street, (KIND["paved"], KIND["sand"])), rng.choice([3, 2, 1], len(side), p=[.4, .3, .3]), rng.choice([0, 1, 2, 4], len(side), p=[.5, .25, .15, .1]))
+    k = np.where(np.isin(street, (KIND["paved"], KIND["sand"])), rng.choice([3, 2, 1], len(side), p=[.45, .3, .25]), rng.choice([0, 1, 2, 4], len(side), p=[.5, .25, .15, .1]))
+    # one street keeps one kind of tree: the same number for every 160 m
+    zone = np.floor(side / 160).astype(np.int64)
+    same = (zone[:, 0] * 7919 + zone[:, 1] * 104729) % 97 / 97
+    row = np.where(np.isin(street, (KIND["paved"], KIND["sand"])), np.array([3, 2, 1])[np.searchsorted([.45, .75], same)], np.array([0, 1, 2, 4])[np.searchsorted([.5, .75, .9], same)])
+    k = np.where(rng.uniform(size=len(side)) < 0.86, row, k)
     add(side, k, 9, 16, 1)
-    # 3. woods, parks and gardens
-    for kinds, gap, species, lo, hi in ((("forest",), 10.5, [5], 13, 26), (("wetland",), 9, [7], 5, 10), (("scrub",), 14, [6, 5], 3, 8), (("grass", "golf"), 27, [0, 4, 1, 3], 8, 17), (("cemetery",), 26, [0, 3], 7, 13),
-                                        (("homes",), 21, [0, 1, 2, 3], 7, 14), (("yard",), 24, [2, 3, 6], 4, 9)):
+    # 3. woods, parks and gardens. Private gardens and estates have few: most of what stands there is on the map already
+    for kinds, gap, species, lo, hi, room in ((("forest",), 10.5, [5], 13, 26, 1.0), (("wetland",), 9, [7], 5, 10, 1.0), (("scrub",), 15, [6, 5], 3, 8, 1.0), (("grass", "golf"), 34, [0, 4, 1, 3], 8, 17, 2.0), (("cemetery",), 42, [0, 3], 7, 13, 2.0),
+                                              (("homes",), 30, [0, 1, 2, 3], 7, 13, 5.0), (("yard",), 38, [3, 6, 6], 2.5, 7, 2.5)):
         p = _scatter(rng, np.isin(c, [KIND[x] for x in kinds]), gap)
+        p = p[~blocked(p, room)]
         add(p, rng.choice(species, len(p)), lo, hi, 2)
     p, k, t, w = np.concatenate(xy), np.concatenate(kind), np.concatenate(tall), np.concatenate(where)
     ok = at(c, p[:, 0], p[:, 1]) != 0
     p, k, t, w = p[ok], k[ok], t[ok], w[ok]
-    bad = np.zeros(len(p), bool)
-    tree = shapely.STRtree(no_go)
-    for s in range(0, len(p), 200_000):
-        bad[s + np.unique(tree.query(shapely.points(p[s:s + 200_000]), predicate="intersects")[0])] = True
+    bad = blocked(p, 0.0)
     p, k, t, w = p[~bad], k[~bad], t[~bad], w[~bad]
     # roadside trees of two parallel roads must not stand on top of each other
     order = np.argsort(w, kind="stable")
@@ -210,7 +244,13 @@ def no_tree_shapes(con, w: dict) -> list:
     for kind, layer, g in con.execute("SELECT kind, layer, COALESCE(shape, geom3d) FROM paths WHERE layer >= 0"):
         p = geom.unpack(g).astype(float)
         out.append(shapely.LineString(np.column_stack([p[:, 0] + geo.ORIGIN_E, geo.ORIGIN_N - p[:, 2]])).buffer(1.4 if kind != "track" else 1.8, quad_segs=1))
-    out += [shapely.from_wkb(g).buffer(1.2, quad_segs=1) for (g,) in con.execute("SELECT geom FROM buildings WHERE low_m < 6")]
+    out += [shapely.from_wkb(g).buffer(1.2, quad_segs=1) for (g,) in con.execute("SELECT geom FROM buildings WHERE low_m < 9")]
+    from . import kerbs, world
+    for road, pave in (kerbs.load() or {}).values():
+        out += [road, *([pave] if pave is not None else [])]
+    # covered walkways, and flyovers and railway bridges overhead
+    out += [shapely.force_2d(g).buffer(0.9, quad_segs=1) for *_, g in world.polygons("covered_linkway", ())]
+    out += [shapely.LineString(_shifted(e)).buffer(e.width / 2 + 2.2, quad_segs=2) for k, e in enumerate(w["edges"]) if e.status == "open" and w["road_level"][k] > 0]
     out += [shapely.from_wkb(g) for (g,) in con.execute("SELECT geom FROM water")]
     return out
 

@@ -209,8 +209,8 @@ export class Surface {
     }
     return best;
   }
-  /** Push a round body out of the walls. Returns the free place. */
-  push(x: number, y: number, z: number, r: number, tall = 1.7, over = false): { x: number; z: number; hit: boolean; fence: number } {
+  /** Push a round body out of the walls. Returns the free place. `over`: it climbs over a fence. `below`: it is in a subway, under the houses. */
+  push(x: number, y: number, z: number, r: number, tall = 1.7, over = false, below = false): { x: number; z: number; hit: boolean; fence: number } {
     let hit = false;
     let fence = 0; // height of a fence that is in the way, if it is nothing worse
     for (let round = 0; round < 3; round++) {
@@ -235,18 +235,18 @@ export class Surface {
           if (l) for (const w of l) {
             const b = g.owner[w / 6];
             if (w >= g.houseWalls) {
-              if (over) continue;
+              if (over || below) continue;
               const [px, pz] = [x, z];
               test(t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]);
               if (px !== x || pz !== z) fence = Math.max(fence, g.wall[w + 5] - y);
               continue;
             }
-            if (b >= 0 && this.rooms?.isOpen(t, b)) continue;
+            if (below || (b >= 0 && this.rooms?.isOpen(t, b))) continue;
             test(t.x + g.wall[w], t.z + g.wall[w + 1], t.x + g.wall[w + 2], t.z + g.wall[w + 3], g.wall[w + 4], g.wall[w + 5]);
           }
         }
       }
-      this.rooms?.walls(x, z, r, test);
+      if (!below) this.rooms?.walls(x, z, r, test);
       for (const w of this.extra) test(w.x0, w.z0, w.x1, w.z1, w.low, w.high);
       if (!moved) break;
     }

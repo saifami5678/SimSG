@@ -12,6 +12,9 @@ import { spells, weather } from '../sim/weather';
 import type { Door } from './citydata';
 import { CAR_MAKES } from './makes';
 import type { Game } from './game';
+import { AIRLINES, CITIES } from '../sim/flights';
+import { departure } from '../sim/passport';
+import { place } from './travel';
 import { drawMap, type MapView } from './map2d';
 import { $, dialog, el } from './ui';
 import { language, tr } from './words';
@@ -66,7 +69,7 @@ export class Phone {
     const A = (id: string, name: string, colour: string, view: View): App => ({ id, name, colour, glyph: id, view: view.bind(this) });
     this.apps = [
       A('maps', 'Maps', '#2f7d5b', this.maps), A('transport', 'Transport', '#c4431c', this.transport), A('bank', 'Bank', '#20476b', this.bank), A('messages', 'Messages', '#3b8f8a', this.messages),
-      A('rides', 'Rides', '#6b4fa0', this.rides), A('food', 'Food', '#d18a1d', this.food), A('camera', 'Camera', '#39434a', this.camera), A('photos', 'Photos', '#b0507a', this.photos),
+      A('rides', 'Rides', '#6b4fa0', this.rides), A('travel', 'Travel', '#2a7f9e', this.travel), A('food', 'Food', '#d18a1d', this.food), A('camera', 'Camera', '#39434a', this.camera), A('photos', 'Photos', '#b0507a', this.photos),
       A('jobs', 'Jobs', '#7a5a34', this.jobs), A('homes', 'Homes', '#4c6b8a', this.homes), A('shop', 'Shop', '#a63d50', this.shop), A('bag', 'Bag', '#56733a', this.bag),
       A('weather', 'Weather', '#3a7fb0', this.weather), A('news', 'News', '#4f4a45', this.news), A('calendar', 'Calendar', '#b5472f', this.calendar), A('goals', 'Goals', '#2c6e49', this.goals),
       A('clock', 'Clock', '#2b3b45', this.clock), A('notes', 'Notes', '#a88a1f', this.notes), A('music', 'Music', '#7d3f8c', this.music), A('health', 'Health', '#c2486a', this.health), A('settings', 'Settings', '#5d6a70', this.system),
@@ -102,7 +105,7 @@ export class Phone {
     this.quick = false;
     this.usedAt = this.game.clock.t;
     if (id === 'maps') Object.assign(this.map, { follow: true, scale: this.map.scale > 20 ? 4 : this.map.scale });
-    this.stack = [{ app: a, title: a.name, view: a.view, live: /transport|clock|health|rides|jobs/.test(id) }];
+    this.stack = [{ app: a, title: a.name, view: a.view, live: /transport|clock|health|rides|jobs|travel/.test(id) }];
     this.paint();
   }
   private go(title: string, view: View, live = false): void {
@@ -497,6 +500,61 @@ export class Phone {
   }
 
   // ---- rides and food ----
+  // ---- travel ----
+  private travel(): Node[] {
+    const g = this.game;
+    const T = g.travels;
+    const t = T.trip;
+    const now = g.clock.t;
+    if (!T.air) return [p('Nothing to book yet.')];
+    const L = g.life;
+    const stamps = L.stamps.length ? [head('Passport'), row(L.name, 'Singapore'), ...[...L.stamps].reverse().slice(0, 8).map((s) => row({ singapore: 'Singapore', malaysia: 'Malaysia', japan: 'Japan' }[s.land] ?? s.land, tr(s.out ? 'Left' : 'Entered'), `${dateText(s.at)}, ${clockText(s.at)}`))] : [head('Passport'), row(L.name, 'Singapore', 'No stamps yet')];
+    if (t) {
+      const c = place(t.code);
+      const to = T.goal();
+      const ways: Record<string, string> = { booked: 'Next: check in at the airport', checked: 'Next: immigration and security', cleared: `Next: gate ${t.gate}`, away: `You are in ${c.city}`, back: 'On the way home' };
+      return [
+        el('div', { class: 'cardface' }, el('small', {}, t.by === 'sea' ? 'Ferry ticket' : `Boarding pass  ·  ${t.number}`), el('b', {}, `Singapore → ${c.city}`), el('small', {}, `${dateText(t.leaves)}, ${clockText(t.leaves)}${t.gate ? `  ·  Terminal ${t.terminal}  ·  Gate ${t.gate}  ·  Seat ${T.seatName(t)}` : ''}`)),
+        p(ways[t.stage]),
+        ...(['booked', 'checked'].includes(t.stage) && to ? [btn(`Directions to ${to.name}`, () => this.options(to))] : []),
+        ...(c.land === 'malaysia' && ['booked', 'checked', 'cleared'].includes(t.stage) ? [row('Malaysia digital arrival card', t.card ? '✓' : T.cardNeeded(t) ? tr('Needed') : tr('Not needed yet'), 'From 1 January 2027, within three days before you arrive. Free.', t.card ? undefined : () => { T.fillCard(); this.paint(); })] : []),
+        ...(c.land === 'japan' && t.stage !== 'back' ? [row('Japan', 'No visa', 'Up to 90 days with a Singapore passport')] : []),
+        row('Money', `S$1 = ${c.land === 'japan' ? '¥124' : 'RM 3.22'}`, 'About, December 2026'),
+        ...(['booked', 'checked', 'cleared'].includes(t.stage) && t.by === 'air' ? [btn('Cancel this ticket', () => dialog('Cancel this ticket?', 'Taxes come back in full, and half of the fare.', [{ text: 'Cancel the ticket', go: () => { T.cancel(); this.paint(); } }], { cancel: 'Keep it' }))] : []),
+        ...stamps,
+      ];
+    }
+    return [
+      p('Return tickets from Changi. The price has all taxes in it. The way back is open: you choose your flight home when you are there.'),
+      ...(['malaysia', 'japan'] as const).flatMap((land) => [head(land === 'malaysia' ? 'Malaysia' : 'Japan'), ...CITIES.filter((c) => c.land === land).map((c) => {
+        const list = T.next(c.code);
+        const low = Math.min(...list.map((q) => T.price(q, now)));
+        return row(c.city, list.length ? `from ${money(low)}` : '–', `${c.airport}  ·  ${span(c.out * 60)}`, () => this.go(c.city, () => this.flights(c.code)));
+      })]),
+      head('By sea'),
+      ...g.play.harbour.routes.filter((r) => r.ride && !r.ends[0].startsWith('St') && !r.ends[0].startsWith('Kusu')).map((r) => {
+        const [dep] = g.play.harbour.next(r, 0, now, 1);
+        const at = { x: 0, y: 0, z: 0 };
+        r.track.place(0, at);
+        return row(`${r.ends[0]} → ${r.ends[1]}`, r.hull === 'bumboat' ? money(r.price) : r.abroad ? money(10800) : money(r.price), dep === undefined ? '' : `${tr('Next')}: ${dateText(dep)}, ${clockText(dep)}${r.hull === 'bumboat' ? '  ·  cash only' : r.abroad ? '  ·  there and back' : '  ·  day ticket'}`, () => this.options({ name: r.abroad ? 'Tanah Merah Ferry Terminal' : r.ends[0], x: at.x, z: at.z }));
+      }),
+      ...stamps,
+    ];
+  }
+  private flights(code: string): Node[] {
+    const g = this.game;
+    const T = g.travels;
+    const now = g.clock.t;
+    const c = place(code);
+    let day = '';
+    return [p(`${c.airport}, ${c.country}. ${far(c.km * 1000)}. ${c.ahead ? `${c.ahead} h ahead of Singapore.` : ''}`), ...T.next(code).flatMap((q) => {
+      const d = dateText(q.off);
+      const { ref, terminal } = T.gate(q);
+      const first = d !== day ? [head(d)] : [];
+      day = d;
+      return [...first, row(`${clockText(q.off)}  ·  ${AIRLINES[q.line].name}`, money(T.price(q, now)), `${q.number}  ·  Terminal ${terminal}, gate ${ref}`, () => dialog(`Fly to ${c.city}?`, `${q.number}, ${d}, ${clockText(q.off)}, from Terminal ${terminal}. ${money(T.price(q, now))} there and back, with all taxes. The fees for leaving Changi, ${money(departure(q.off, c.land))}, are part of it.`, [{ text: 'Buy the ticket', go: () => { if (T.book(q)) this.openApp('travel'); } }]))];
+    })];
+  }
   private rides(): Node[] {
     const g = this.game;
     const taxi = g.taxi;
@@ -677,7 +735,7 @@ export class Phone {
     const all = g.play.stations.filter((s, i) => s.open && g.play.transit.calls.train.has(i)).length;
     const close = Object.values(L.friends).filter((v) => v > 60).length;
     const bar = (name: string, v: number, of: number, text: string) => el('div', { class: 'meter tall' }, el('span', {}, tr(name)), el('i', { style: `--v:${clamp((v / of) * 100, 0, 100)}%` }), el('b', {}, text));
-    const first: [string, boolean][] = [['Take your first train ride', this.extra.visited.length > 0], ['Eat at a hawker centre', L.ledger.entries.some((e) => e.category === 'Food')], ['Finish a shift', Object.keys(L.worked).length > 0 || L.ledger.entries.some((e) => /^Delivery/.test(e.memo))], ['Meet a friend', g.social.meetings.some((m) => m.state === 'met')], ['Take a photo', g.photos.length > 0], ['Put money into savings', L.ledger.balance('savings') > 0]];
+    const first: [string, boolean][] = [['Take your first train ride', this.extra.visited.length > 0], ['Eat at a hawker centre', L.ledger.entries.some((e) => e.category === 'Food')], ['Finish a shift', Object.keys(L.worked).length > 0 || L.ledger.entries.some((e) => /^Delivery/.test(e.memo))], ['Meet a friend', g.social.meetings.some((m) => m.state === 'met')], ['Take a photo', g.photos.length > 0], ['See another country', L.stamps.some((s) => s.land !== 'singapore')], ['Take a boat to an island', L.ledger.entries.some((e) => /^Bumboat|^Island ferry/.test(e.memo))], ['Put money into savings', L.ledger.balance('savings') > 0]];
     return [head('First steps'), ...first.map(([s, ok]) => row(s, ok ? '✓' : '')), head('Long goals'), bar('Visit every station', this.extra.visited.length, all, `${this.extra.visited.length} of ${all}`), bar('Emergency fund', L.ledger.balance('savings'), L.goalSaved, money(L.ledger.balance('savings'))), bar('Close friends', close, 8, `${close} of 8`), bar('Your own flat', L.home.kind === 'flat' ? 1 : 0, 1, L.home.kind === 'flat' ? '✓' : '')];
   }
   private clock(): Node[] {

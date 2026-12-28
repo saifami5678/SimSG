@@ -17,6 +17,15 @@ export interface Home { name: string; town: string; x: number; y: number; z: num
 export interface Bill { id: string; name: string; amount: Cents; due: number; paid: boolean; auto: boolean }
 export interface Note { at: number; from: string; text: string; read: boolean; mine?: boolean }
 
+/** A journey abroad, from the ticket until one is home again. */
+export interface Trip {
+  code: string; by: 'air' | 'sea';
+  /** The flight out, as numbered by the timetable, and what the player knows about it. */
+  flight: string; number: string; leaves: number; gate: string; terminal: number; paid: Cents;
+  stage: 'booked' | 'checked' | 'cleared' | 'away' | 'back' | 'done';
+  bag: boolean; card: boolean; changed: Cents; since: number; back: string;
+}
+
 export class Life {
   readonly ledger = new Ledger();
   readonly travel = new Travel(this.ledger);
@@ -44,6 +53,8 @@ export class Life {
   goalSaved: Cents = 200000;
   seen: number[] = [];
   done: string[] = [];
+  trips: Trip[] = [];
+  stamps: { land: string; at: number; out: boolean }[] = [];
   phone = { battery: 91, cracked: false, on: true, dark: false, name: 'Tembusu One' };
   tell: (from: string, text: string) => void = () => {};
 
@@ -244,8 +255,8 @@ export class Life {
     return null;
   }
   save() {
-    const { name, look, need, home, bag, bills, notes, friends, licence, lessons, points, car, worked, hoursThisMonth, tips, earned, late, slips, auto, easy, goalSaved, seen, done, phone } = this;
-    return structuredClone({ name, look, need, home, bag, bills, notes, friends, licence, lessons, points, car, worked, hoursThisMonth, tips, earned, late, slips, auto, easy, goalSaved, seen, done, phone, job: this.job.id, ledger: this.ledger.save(), travel: this.travel.save() });
+    const { name, look, need, home, bag, bills, notes, friends, licence, lessons, points, car, worked, hoursThisMonth, tips, earned, late, slips, auto, easy, goalSaved, seen, done, phone, trips, stamps } = this;
+    return structuredClone({ name, look, need, home, bag, bills, notes, friends, licence, lessons, points, car, worked, hoursThisMonth, tips, earned, late, slips, auto, easy, goalSaved, seen, done, phone, trips, stamps, job: this.job.id, ledger: this.ledger.save(), travel: this.travel.save() });
   }
   load(s: ReturnType<Life['save']>): void {
     const { ledger, travel, job, ...rest } = structuredClone(s);

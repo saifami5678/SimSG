@@ -32,7 +32,8 @@ Nobody publishes the floor plans of Singapore's buildings, so the rooms are **no
 | 14,835 buildings in 24 places picked at random over the island: does each get a door, floors and a way up? | 14,811 do (99.8%). The others are thinner than a room, or lower than a person |
 | On the lowest and the highest storey of these: can one get to at least 90% of the floor? | In all but 21. Those are blocks with several wings, where one or two wings stay shut |
 | 231 of them, up to three of each kind in ten places: is there really a way from the street, past the furniture and up the stairs, for a person 60 cm wide? | 224. In four the door leads into a neighbouring building or a yard, in three the stairs are blocked |
-| 18 buildings of nine kinds: the test plays the game, walks in by the door and up the stairs with the keys | 17 of 18. In a shopping mall the test got stuck in front of the stairs |
+| 6,754 storeys in 148 tiles over the island: can somebody 70 cm wide walk from the way in to the stairs? | In all but 18 (0.3%). It was 81 before a wall in a slanting corner got a door of its own |
+| 18 buildings of nine kinds: the test plays the game, walks in by the door and up the stairs with the keys | 18 of 18. The mall that failed before passes now |
 | A lift from the ground floor of an HDB block to the top and back | Passed |
 
 ## What is missing

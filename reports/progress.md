@@ -42,6 +42,17 @@
 | 28 Dec 2026 | 1.13, 1.26 again | Roads and houses stay in the distance | Far roads have their real width, asphalt, lines, haze and the sides of bridges. All buildings above 30 m² are drawn far away, with their roof colour: before, those below 9 m were left out. Compared in pictures before and after, on Low and Medium |
 | 28 Dec 2026 | 1.22 again | 222,921 pieces of fences, garden walls, gates, hedges and barriers | Mapped ones from OpenStreetMap, the walls of houses along URA's plots, fences along mapped estates. Open wherever a road or a path goes through. Four new tests |
 | 28 Dec 2026 | 3.25, part | Cars and buses by LTA's numbers for 2025 | A test draws 20,000 cars and finds LTA's shares again |
+| 28 Dec 2026 | 1.9, 1.13 again | Roads and pavements with the exact outline of LTA's kerbs. The land fits itself to roads, paths and floors, and grass grows only beside them | 96.5% of 59,997 points of LTA's road paint lie on the new roads. With the widths of OpenStreetMap it was 80.3%. Four tests of the land |
+| 28 Dec 2026 | 1.19 again | 372 creeks and harbour basins with water, 5.1 km² that had been land. Jetties and piers stand on posts above the sea | Looked at Changi Point, Pulau Ubin and Marina South Pier |
+| 28 Dec 2026 | 1.21 again | Trees only where they belong: 22,364 taken out of ports, shipyards and creeks. 1,903,907 are left | 150,000 trees tested: none on a road, track or path |
+| 28 Dec 2026 | 1.22 again | Traffic lights hang where LTA has them, and show the phase of their own lane or crossing | 37,029 of 43,427 lamps matched. Four tests |
+| 28 Dec 2026 | 3.2, 3.5, 3.6 | Window glass that mirrors the sky, rooms behind it, softer daylight, warmer nights, paving in town centres | Compared in pictures by day, in the evening and at night |
+| 28 Dec 2026 | 3.7, part | Trees with trunks, branches and leaves | Pictures from the street and from above |
+| 28 Dec 2026 | 3.15, part | People keep left on the pavement and no longer walk in the middle of the road. Their steps follow their speed | 2,882 positions of people in ten places: 96.6% are off the road. The others are crossing it, or walk along a lane that has no pavement. Pictures from close by, and the day test |
+| 28 Dec 2026 | New | Changi Airport: runways, planes, check-in, gates, flights to Malaysia and Japan and back | `tests/play/travel.mjs`: the whole journey, 24 steps. Ten tests of the timetable, the taxi routes and the fees |
+| 28 Dec 2026 | New | Ports and boats: three ferry piers, bumboats, cranes, ships and containers | The same journey test, and tests of the sailing times |
+| 28 Dec 2026 | 3.12 again | A wall in a slanting corner no longer shuts off the stairs | 6,754 storeys: the stairs are out of reach in 18, before in 81 |
+| 28 Dec 2026 | New | How MalaySim and JapanSim will join: `docs/TRAVEL.md` | A test sends a traveller back with less money and more days |
 
 ## Decisions
 
@@ -58,3 +69,6 @@
 - **Makes of cars and buses are told in words only.** The bodies are this project's own shapes, without badges, because the designs and marks belong to their makers.
 - **The rooms inside buildings are made while you play.** They follow from the outline and a number, so they are the same at every visit and need no space in the download.
 - **The map viewer has rides.** Trains and buses belong to Part 2, but riding along the lines is the quickest way to see whether the tracks and roads are right.
+- **No real airline, ship or terminal brand is shown.** Names on the planes are invented, and their colours copy nobody.
+- **Aprons at Changi are closed up.** The map has one apron for each stand. The grass between them is concrete in truth, so gaps below 80 m are filled.
+- **MalaySim and JapanSim are not started here.** SimSG only has the door to them, because each needs its own map, sources and licences.

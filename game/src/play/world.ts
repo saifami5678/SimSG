@@ -1,13 +1,14 @@
 /** The picture: city, sky, weather and light. The game tells it where the camera is. */
 import {
-  NeutralToneMapping, AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DirectionalLight, DynamicDrawUsage, Fog, Frustum, Group, HemisphereLight, InstancedMesh, LineBasicMaterial, LineSegments, Matrix4, Mesh, MeshBasicMaterial, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, Scene, ShaderMaterial, type Sphere, SphereGeometry, Vector3, WebGLRenderer,
+  NeutralToneMapping, AdditiveBlending, AmbientLight, BufferAttribute, BufferGeometry, CanvasTexture, Color, DataTexture, DirectionalLight, DynamicDrawUsage, Fog, Frustum, Group, HemisphereLight, type InstancedMesh, LinearFilter, LineBasicMaterial, LineSegments, Matrix4, Mesh, PCFShadowMap, PerspectiveCamera, PlaneGeometry, Points, RGBAFormat, Scene, ShaderMaterial, type Sphere, SphereGeometry, Vector3, WebGLRenderer,
 } from 'three';
 import { City, MASK_GLSL, SEA_Y } from '../city';
 import { mapFile } from '../data';
 import { Far } from '../far';
+import { makeLeaves } from '../leaves';
 import { mood, sky, waterMaterial } from '../materials';
 import { Network } from '../network';
-import { Pools } from '../pools';
+import { LAMP_HIGH, Pools } from '../pools';
 import { clamp, hourOf, mix } from '../sim/core';
 import { sun } from '../sim/sun';
 import { type Sky, weather } from '../sim/weather';
@@ -44,6 +45,10 @@ export function glowPicture(inner = 'rgba(255,255,255,1)', outer = 'rgba(255,255
   return new CanvasTexture(k);
 }
 
+/** The picture of the lamps' light: points on a side, and metres on a side. */
+const LIT = 256;
+const LIT_M = 512;
+
 export class World {
   readonly camera = new PerspectiveCamera(62, 1, 0.12, 40000);
   readonly scene = new Scene();
@@ -74,7 +79,8 @@ export class World {
   private readonly dome: Mesh;
   private readonly rain: LineSegments;
   private readonly lamps: Points;
-  private readonly pads: InstancedMesh;
+  /** Light of the lamps on the land: how bright (red) and how high the ground is (green). */
+  private readonly lit = new DataTexture(new Uint8Array(LIT * LIT * 4), LIT, LIT, RGBAFormat);
   private readonly lampAt = { x: 1e9, z: 0, version: -1 };
   private readonly shadowAt = new Vector3(1e9, 0, 0);
   private shadowTime = 0;
@@ -115,16 +121,14 @@ export class World {
     this.far = new Far(mapFile, this.city.mask.texture);
     this.network = new Network(mapFile, new Color(0xa3ac86), this.city.mask.texture);
     this.network.show.soon = false;
-    this.pools = new Pools(level.trees, true);
+    this.pools = new Pools(level.trees, makeLeaves(this.renderer, { Low: 0.15, Medium: 0.5, High: 0.85, Ultra: 1 }[level.name]));
     for (const m of this.pools.children as InstancedMesh[]) m.castShadow = true;
     this.rain = this.makeRain();
     this.lamps = this.makeLamps();
-    const pad = new MeshBasicMaterial({ map: glowPicture('rgba(255,214,150,0.55)', 'rgba(255,200,120,0)'), transparent: true, blending: AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8, fog: false });
-    this.pads = new InstancedMesh(new PlaneGeometry(19, 19).rotateX(-Math.PI / 2), pad, 260);
-    this.pads.instanceMatrix.setUsage(DynamicDrawUsage);
-    this.pads.frustumCulled = false;
-    this.pads.renderOrder = 4;
-    this.outside.add(this.dome, this.sea, this.far, this.network, this.city, this.city.underground, this.pools, this.lamps, this.pads);
+    this.lit.minFilter = this.lit.magFilter = LinearFilter;
+    mood.uLamps.value = this.lit;
+    mood.uRich.value = level.name === 'Low' ? 0 : 1;
+    this.outside.add(this.dome, this.sea, this.far, this.network, this.city, this.city.underground, this.pools, this.lamps);
     scene.add(this.rain);
     this.resize();
     addEventListener('resize', () => this.resize());
@@ -192,37 +196,64 @@ void main() {
     return p;
   }
 
-  /** Every lamp post of the loaded city: its foot, and the direction of its arm. */
-  *posts(): Generator<[number, number, number, number]> {
-    for (const t of this.city.tiles.values()) for (const b of t.batches) if (b.kind === 0)
-      for (let i = 0; i < b.data.length; i += 6) yield [t.x + b.data[i], b.data[i + 1], t.z + b.data[i + 2], b.data[i + 3]];
+  /** Every lamp post of the loaded city: its foot, the direction of its arm, and how high its light is. */
+  *posts(): Generator<[number, number, number, number, number]> {
+    for (const t of this.city.tiles.values()) for (const b of t.batches) {
+      const high = LAMP_HIGH[b.kind];
+      if (high) for (let i = 0; i < b.data.length; i += 6) yield [t.x + b.data[i], b.data[i + 1], t.z + b.data[i + 2], b.data[i + 3], high];
+    }
   }
 
-  /** Street lamps near the player give light: a glow at the lamp and a pool of light under it. */
+  /** Street lamps near the player give light: a glow at the lamp, and a picture of how bright it is under them, which everything outdoors looks up. */
   private light(eye: Vector3): void {
     const on = this.night > 0.05 && !this.deep;
-    this.lamps.visible = this.pads.visible = on;
+    this.lamps.visible = on;
     if (!on) return;
-    (this.pads.material as MeshBasicMaterial).opacity = this.night * 0.85;
-    if (Math.hypot(eye.x - this.lampAt.x, eye.z - this.lampAt.z) < 25 && this.lampAt.version === this.city.version) return;
+    if (Math.hypot(eye.x - this.lampAt.x, eye.z - this.lampAt.z) < 40 && this.lampAt.version === this.city.version) return;
     Object.assign(this.lampAt, { x: eye.x, z: eye.z, version: this.city.version });
-    const near: [number, number, number, number][] = [];
-    for (const [px, y, pz, a] of this.posts()) {
-      const [x, z] = [px + Math.cos(a) * 1.9, pz + Math.sin(a) * 1.9];
+    const near: [number, number, number, number, number][] = [];
+    for (const [px, y, pz, a, high] of this.posts()) {
+      const reach = high > 7 ? 1.9 : 0;
+      const [x, z] = [px + Math.cos(a) * reach, pz + Math.sin(a) * reach];
       const d = Math.hypot(x - eye.x, z - eye.z);
-      if (d < 700) near.push([x, y, z, d]);
+      if (d < 700) near.push([x, y, z, d, high]);
     }
     near.sort((a, b) => a[3] - b[3]);
     const p = this.lamps.geometry.getAttribute('position') as BufferAttribute;
-    const m = new Matrix4();
-    near.slice(0, 900).forEach((q, i) => {
-      p.setXYZ(i, q[0], q[1] + 8.8, q[2]);
-      if (i < 260) this.pads.setMatrixAt(i, m.makeTranslation(q[0], q[1] + 0.12, q[2]));
-    });
+    near.slice(0, 900).forEach((q, i) => p.setXYZ(i, q[0], q[1] + q[4] - 0.2, q[2]));
     this.lamps.geometry.setDrawRange(0, Math.min(900, near.length));
     p.needsUpdate = true;
-    this.pads.count = Math.min(260, near.length);
-    this.pads.instanceMatrix.needsUpdate = true;
+    // the picture: LIT_M metres on a side, with the player in the middle
+    const step = LIT_M / LIT;
+    const [x0, z0] = [Math.round(eye.x / step) * step - LIT_M / 2, Math.round(eye.z / step) * step - LIT_M / 2];
+    const sum = new Float32Array(LIT * LIT);
+    for (const [x, , z, d, high] of near) {
+      if (d > LIT_M * 0.75) break;
+      const wide = high > 7 ? 7.5 : 4.5;
+      const n = Math.ceil((wide * 3.2) / step);
+      const [ci, cj] = [Math.round((z - z0) / step), Math.round((x - x0) / step)];
+      for (let i = Math.max(1, ci - n); i <= Math.min(LIT - 2, ci + n); i++) for (let j = Math.max(1, cj - n); j <= Math.min(LIT - 2, cj + n); j++) {
+        const r = Math.hypot(x0 + (j + 0.5) * step - x, z0 + (i + 0.5) * step - z) / wide;
+        if (r < 3.2) sum[i * LIT + j] += (1 / (1 + r * r) ** 1.5) * (1 - r / 3.2);
+      }
+    }
+    // height of the ground, looked up every 16 m
+    const G = LIT / 8 + 1;
+    const land = new Float32Array(G * G);
+    for (let i = 0; i < G; i++) for (let j = 0; j < G; j++) land[i * G + j] = this.land(x0 + j * 8 * step, z0 + i * 8 * step);
+    const base = Math.round(eye.y);
+    const data = this.lit.image.data as Uint8Array;
+    for (let i = 0; i < LIT; i++) for (let j = 0; j < LIT; j++) {
+      const [u, v] = [j / 8, i / 8];
+      const [a, b] = [Math.floor(u), Math.floor(v)];
+      const [f, g, k] = [u - a, v - b, b * G + a];
+      const h = (land[k] * (1 - f) + land[k + 1] * f) * (1 - g) + (land[k + G] * (1 - f) + land[k + G + 1] * f) * g;
+      const o = (i * LIT + j) * 4;
+      data[o] = Math.min(255, sum[i * LIT + j] * 190);
+      data[o + 1] = clamp((h - base) * 2 + 128, 0, 255);
+    }
+    this.lit.needsUpdate = true;
+    mood.uLampAt.value.set(x0, z0, LIT_M, base);
   }
 
   /** Sun, sky, clouds and wet streets for this moment. */
@@ -273,6 +304,11 @@ void main() {
     mood.uRoom.value = mix(0.2, hour > 23.5 || hour < 5.5 ? 0.3 : 0.55, this.night);
     mood.uWet.value = this.deep ? 0 : w.wet * 0.95;
     mood.uAir.value.copy(low).lerp(top, 0.4);
+    mood.uTopC.value.copy(top);
+    mood.uLowC.value.copy(low);
+    // haze takes the colour of a low sun
+    const warm = clamp(1 - (deg - 4) / 26, 0, 1) * (1 - grey) * (1 - this.night);
+    mood.uWarm.value.setRGB(1 + 0.22 * warm + 0.06 * (1 - grey), 1 + 0.02 * warm + 0.05 * (1 - grey), 1 - 0.22 * warm + 0.02);
     this.fog.color.copy(low);
     this.fog.near = mix(900, 120, clamp(w.rain * 0.9 + w.haze, 0, 1));
     this.fog.far = mix(26000, 2600, clamp(w.rain * 0.9 + w.haze, 0, 1));

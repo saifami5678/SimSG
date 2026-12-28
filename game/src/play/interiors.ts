@@ -4,7 +4,7 @@ import { type BufferAttribute, DataTexture, DoubleSide, Group, LinearFilter, Mes
 import type { City, Loaded } from '../city';
 import { ORIGIN_E, ORIGIN_N } from '../geo';
 import { HOUSES, mapped } from '../look';
-import { houses as shellLook, mood, real } from '../materials';
+import { houses as shellLook, mood, pane, real } from '../materials';
 import { fill, Mesher } from '../mesher';
 import { UNIT } from '../tilefile';
 import { Furnisher, type Sitter } from './furnish';
@@ -48,7 +48,7 @@ indoor.onBeforeCompile = (s: WebGLProgramParametersWithUniforms, r) => {
 if (false) {`)
     .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance += diffuseColor.rgb * mix(uRoom, 0.9, step(0.985, min(vColor.r, min(vColor.g, vColor.b)))) * vec3(1.0, 0.95, 0.86) + diffuseColor.rgb * (vSkin.x > 5.5 ? 0.16 : 0.0);');
 };
-const panes = [0.16, 0.34].map((opacity, i) => new MeshLambertMaterial({ color: i ? 0x9cc0cf : 0xbfd6de, transparent: true, opacity, depthWrite: false, side: DoubleSide }));
+const panes = [0.16, 0.34].map((opacity, i) => pane(new MeshLambertMaterial({ color: i ? 0x9cc0cf : 0xbfd6de, transparent: true, opacity, depthWrite: false, side: DoubleSide }), i ? 0.34 : 0.07));
 
 interface Seg { x0: number; z0: number; x1: number; z1: number; low: number; high: number }
 interface Part { group: Group; walls: Seg[]; people: Sitter[]; uses: Spot[]; storey: Storey; furnished: boolean; /** Where the player was when it was furnished. */ at: { u: number; v: number } }

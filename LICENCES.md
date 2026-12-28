@@ -77,6 +77,27 @@ The program code in `game/` and `pipeline/` was written for this project. The ma
 - Credit: Fares: Public Transport Council.
 - Source: https://www.ptc.gov.sg/
 
+## Civil Aviation Authority of Singapore: fees for passengers who leave from Changi Airport
+
+- Licence: Public facts (amounts and dates)
+- Credit: Fees: Civil Aviation Authority of Singapore.
+- Source: https://www.caas.gov.sg/
+- Note: S$65.20 until 31 March 2027, then S$70.20. The levy for greener fuel from 1 January 2027 was read in The MileLion, 4 September 2026.
+
+## Entry rules for Singaporeans: Ministry of Foreign Affairs of Singapore, Embassy of Japan in Singapore
+
+- Licence: Public facts
+- Credit: Entry rules: Ministry of Foreign Affairs of Singapore; Embassy of Japan in Singapore (https://www.sg.emb-japan.go.jp/).
+- Source: https://www.mfa.gov.sg/
+- Note: 30 days in Malaysia and 90 days in Japan without a visa. A game is no travel advice: ask the authorities before a real journey.
+
+## National Parks Board: boats to Pulau Ubin
+
+- Licence: Public facts
+- Credit: Pulau Ubin: National Parks Board.
+- Source: https://www.nparks.gov.sg/
+- Note: Fare and hours of the bumboat. Days and fares of the ferries to St John's Island, Kusu and Desaru are those the operators published in December 2026.
+
 ## three.js
 
 - Licence: MIT

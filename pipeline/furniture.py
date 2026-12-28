@@ -120,6 +120,8 @@ def load(con: sqlite3.Connection, w: dict, bus_way: dict[str, int], src=CLIP, hi
     decks = Decks(w)
     rows: list[tuple] = []
     count = Counter()
+    from . import kerbs
+    streets = kerbs.Streets()
 
     def add(kind, pts, level=None, heading=None, tags=None, source="lta"):
         if not len(pts):
@@ -178,8 +180,10 @@ def load(con: sqlite3.Connection, w: dict, bus_way: dict[str, int], src=CLIP, hi
         pts.append(hit[s] + left * out)
         head.append(np.degrees(np.arctan2(u[0], u[1])))
         tag.append(code)
-    add("bus stop", pts, None, head, tag, "lta-bus")
     p = np.array(pts)
+    # the exact kerb may lie further out, as in a bus bay: the shelter stands behind it
+    p = streets.beside(p, 1.9) if streets else p
+    add("bus stop", p, None, head, tag, "lta-bus")
     r = np.radians(head)
     u = np.column_stack([np.sin(r), np.cos(r)])
     left = np.column_stack([-u[:, 1], u[:, 0]])
@@ -227,9 +231,9 @@ def load(con: sqlite3.Connection, w: dict, bus_way: dict[str, int], src=CLIP, hi
             pts.append(at)
             head.append(h)
             tag.append(e.name)
-    add("name sign", pts, None, head, tag, "osm")
+    add("name sign", streets.beside(np.array(pts), 0.7) if streets else pts, None, head, tag, "osm")
     for kind, (pts, head, tag) in _road_signs(con, w).items():
-        add(kind, pts, None, head, tag, "osm")
+        add(kind, streets.beside(np.array(pts), 0.6) if streets and len(pts) else pts, None, head, tag, "osm")
     con.executemany("INSERT INTO furniture (kind, x, y, z, heading, tags_json, source) VALUES (?,?,?,?,?,?,?)", rows)
 
     # ---- things that are lines

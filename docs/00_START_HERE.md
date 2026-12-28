@@ -16,6 +16,8 @@ The work is split into 3 parts. **Finish each part before starting the next**, b
 | **2. The Playable City** | `PART_2_PLAYABLE_CITY.md` | 30 | Walk, drive, ride trains and buses, use the phone, earn and spend |
 | **3. The Realism** | `PART_3_REALISM.md` | 30 | Realistic people, weather, light, sound and detailed districts |
 
+**After the three parts:** Changi Airport and the ferry piers are in the game, and the door to two sister worlds, MalaySim and JapanSim, is described in `TRAVEL.md`. Those worlds are projects of their own and are not started.
+
 **Where things stand (27 December 2026): Part 1 is built for the whole island.** Double-click `OPEN_MAP.html` to fly over it. Keep the `map_tiles` folder beside it, because the close-up detail is in there. `reports/part1_checks.md` lists every check and the few that do not pass. Two decisions are yours: whether Bishan looks right to you (gate 1A), and Track A or Track B (gate 1B).
 
 **What to type to Claude, with this folder connected:**

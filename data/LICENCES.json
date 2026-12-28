@@ -126,6 +126,36 @@
    "downloaded": "2026-12-26"
   },
   {
+   "id": "caas",
+   "name": "Civil Aviation Authority of Singapore: fees for passengers who leave from Changi Airport",
+   "url": "https://www.caas.gov.sg/",
+   "licence": "Public facts (amounts and dates)",
+   "credit": "Fees: Civil Aviation Authority of Singapore.",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "S$65.20 until 31 March 2027, then S$70.20. The levy for greener fuel from 1 January 2027 was read in The MileLion, 4 September 2026."
+  },
+  {
+   "id": "entry",
+   "name": "Entry rules for Singaporeans: Ministry of Foreign Affairs of Singapore, Embassy of Japan in Singapore",
+   "url": "https://www.mfa.gov.sg/",
+   "licence": "Public facts",
+   "credit": "Entry rules: Ministry of Foreign Affairs of Singapore; Embassy of Japan in Singapore (https://www.sg.emb-japan.go.jp/).",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "30 days in Malaysia and 90 days in Japan without a visa. A game is no travel advice: ask the authorities before a real journey."
+  },
+  {
+   "id": "nparks",
+   "name": "National Parks Board: boats to Pulau Ubin",
+   "url": "https://www.nparks.gov.sg/",
+   "licence": "Public facts",
+   "credit": "Pulau Ubin: National Parks Board.",
+   "use": "ship",
+   "downloaded": "2026-12-28",
+   "note": "Fare and hours of the bumboat. Days and fares of the ferries to St John's Island, Kusu and Desaru are those the operators published in December 2026."
+  },
+  {
    "id": "three",
    "name": "three.js",
    "url": "https://threejs.org",

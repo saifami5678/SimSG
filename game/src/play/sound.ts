@@ -1,7 +1,7 @@
 /** All sound is made here, from noise and tones. There are no recordings, so there is nothing to license. */
 import { clamp, luck } from '../sim/core';
 
-export interface Scene { traffic: number; crowd: number; rain: number; park: number; hour: number; indoors: string; tunnel: boolean; train: number; bus: number; car: number; speed: number; roof: boolean; night: number }
+export interface Scene { traffic: number; crowd: number; rain: number; park: number; hour: number; indoors: string; tunnel: boolean; train: number; bus: number; car: number; /** Jet engines: 1 in the cabin, less the further away a plane is. */ jet: number; speed: number; roof: boolean; night: number }
 
 export class Sound {
   volume = { all: 0.7, city: 0.8, voices: 0.8, music: 0.4 };
@@ -69,6 +69,8 @@ export class Sound {
     bed('motor', null, 'lowpass', 900, 0.7, 'sawtooth');
     bed('motor2', null, 'lowpass', 700, 0.7, 'triangle');
     bed('engine', null, 'lowpass', 320, 0.8, 'sawtooth');
+    bed('jet', brown, 'lowpass', 520, 0.6);
+    bed('whine', null, 'bandpass', 1400, 6, 'sawtooth');
   }
   private set(name: string, v: number, freq?: number, cut?: number): void {
     const b = this.beds.get(name);
@@ -95,6 +97,8 @@ export class Sound {
     this.set('motor2', s.train ? 0.05 : 0, 48 + v * 5.2);
     this.set('wind', (s.train ? 0.02 + v * (s.tunnel ? 0.02 : 0.007) : 0) + (s.car || s.bus ? v * 0.006 : 0), undefined, 320 + v * 22);
     this.set('engine', s.bus ? 0.07 + v * 0.002 : s.car ? 0.05 + v * 0.0015 : 0, s.bus ? 34 + ((v * 8) % 46) : 48 + ((v * 11) % 90), 220 + v * 14);
+    this.set('jet', s.jet * (0.12 + Math.min(0.3, v * 0.0035)), undefined, 300 + Math.min(900, v * 9));
+    this.set('whine', s.jet * (v < 45 ? 0.012 : 0.006), 700 + Math.min(1500, v * 26), 900 + Math.min(1600, v * 24));
     if (t < this.next) return;
     this.next = t + 0.35 + Math.random() * 0.9;
     const k = Math.random();

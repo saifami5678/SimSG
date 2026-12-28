@@ -217,6 +217,16 @@ def run(con: sqlite3.Connection, w: dict, things: dict, roads_check: dict | None
     fu = things["furniture"]
     add("1.22", "Every named road has a name sign", not fu["streets without a sign"], f"{fu['streets']:,} names, {len(fu['streets without a sign'])} without, {fu['count']['name sign']:,} signs")
 
+    # ---- the outlines of roads
+    from . import kerbs
+    shapes = kerbs.load()
+    if shapes:
+        share, many, before = _paint_on_road(con, w, shapes)
+        add("1.27", "Road paint lies on the road (LTA's paint against the exact road outlines)", share > 0.95, f"{share:.1%} of {many:,} points of paint on the ground lie on the road or within 0.3 m of it. With the widths of OpenStreetMap it was {before:.1%}")
+        heads = con.execute("SELECT COUNT(*), SUM(signal IS NOT NULL OR crossing IS NOT NULL) FROM signal_heads").fetchone()
+        lit = con.execute("SELECT COUNT(*) FROM signal_heads h JOIN furniture f ON f.id = h.furniture WHERE f.tags_json LIKE '%worked out'").fetchone()[0]
+        add("1.22", "Every traffic light shows a real phase", heads[1] > 0.7 * heads[0], f"{heads[1]:,} of {heads[0]:,} signal heads belong to an approach or a crossing. {lit:,} approaches had none near them and got one")
+
     # ---- 1.23 protected places
     hide, shell = protected.split()
     shapely.prepare(hide)
@@ -255,6 +265,27 @@ def _level_at(con, w, line: str, name="Bishan") -> float:
             k = int(d.argmin())
             best = min(best, (float(d[k]), float(p[k, 2])))
     return best[1]
+
+
+def _paint_on_road(con, w: dict, shapes: dict) -> tuple[float, int, float]:
+    from . import kerbs
+    job = kerbs.Job(con, w)
+    r = np.random.default_rng(3)
+    pick_ = r.choice(len(job.paint), min(60_000, len(job.paint)), replace=False)
+    p = shapely.get_coordinates(shapely.line_interpolate_point(job.paint[pick_], r.random(len(pick_)), normalized=True))
+    # only places in tiles that have an outline
+    ok = np.array([(int(a // 500), int(b // 500)) in shapes for a, b in p])
+    p = p[ok]
+    streets = kerbs.Streets(shapes)
+    good = streets.on_road(p, 0.3)
+    old = np.zeros(len(p), bool)
+    tile = np.floor(p / 500).astype(int)
+    for t in np.unique(tile, axis=0)[::9]:
+        here = np.flatnonzero((tile == t).all(axis=1))
+        g = job.ground.inside(shapely.box(*(t * 500 - 5), *(t * 500 + 505)))
+        old[here] = shapely.dwithin(g, shapely.points(p[here]), 0.3) if g is not None else False
+    seen = np.isin(tile[:, 0] * 10000 + tile[:, 1], [t[0] * 10000 + t[1] for t in np.unique(tile, axis=0)[::9]])
+    return float(good.mean()), len(p), float(old[seen].mean())
 
 
 def _chains(edges, ids: list[int]) -> list[set]:

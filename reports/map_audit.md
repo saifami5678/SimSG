@@ -22,8 +22,8 @@ Built 27 December 2026, 02:52.
 | Platforms | 469 |
 | Bus services, each direction | 802 |
 | Buildings | 127,958 |
-| Street furniture | 441,038 |
-| Trees | 2,321,126 |
+| Street furniture | 445,742 |
+| Trees | 1,926,271 |
 
 ## Every road and path (task 1.7)
 

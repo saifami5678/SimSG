@@ -19,7 +19,7 @@ import numpy as np
 import osmium
 import shapely
 
-from . import db, geo, geom, tilefile
+from . import db, geo, geom, ground, kerbs, tilefile, travel
 from .osm_clip import CLIP
 from .paths import ROOT, WORK
 from .viewer_pack import _thin
@@ -324,12 +324,14 @@ def lanes(con) -> dict[tuple[int, int], tilefile.Writer]:
     local = lambda p, t: np.column_stack([np.rint((p[:, 0] + geo.ORIGIN_E - t[0] * 500) / DM), np.rint((geo.ORIGIN_N - p[:, 2] - t[1] * 500) / DM), np.rint(p[:, 1] / DM)]).astype(int)  # noqa: E731
     signal, group = {}, {}
     masks = defaultdict(int)
-    raw = con.execute("SELECT x, y, z, lanes_json, phase, junction, heading FROM signals").fetchall()
-    for x, y, z, ls, phase, junction, heading in raw:
+    raw = con.execute("SELECT x, y, z, lanes_json, phase, junction, heading, id FROM signals").fetchall()
+    for x, y, z, ls, phase, junction, heading, _ in raw:
         j = group.setdefault(junction, len(group))
         masks[j] |= 1 << (ord(phase) - 65)
-    for x, y, z, ls, phase, junction, heading in raw:
+    lamp, green = {}, {}  # what a signal and a crossing show
+    for x, y, z, ls, phase, junction, heading, number in raw:
         j = group[junction]
+        lamp[number] = (j, masks[j], ord(phase) - 65)
         t = where(x, z)
         row = tiles[t]
         row["signal"] += local(np.array([[x, y, z]]), t)[0].tolist()
@@ -337,15 +339,23 @@ def lanes(con) -> dict[tuple[int, int], tilefile.Writer]:
         for l in json.loads(ls):
             signal[l] = (j, ord(phase) - 65, masks[j], x, z)
     zebra = {}
-    for x, y, z, kind, ls in con.execute("SELECT x, y, z, kind, lanes_json FROM crossings"):
+    for x, y, z, kind, ls, number in con.execute("SELECT x, y, z, kind, lanes_json, id FROM crossings"):
         ls = json.loads(ls)
         t = where(x, z)
         s = next((signal[l] for l in ls if l in signal), None)
+        if s:
+            green[number] = (s[0], s[2], s[1])
         tiles[t]["cross"] += local(np.array([[x, y, z]]), t)[0].tolist()
         tiles[t]["crossInfo"] += [{"plain": 0, "signals": 1, "zebra": 2}[kind], s[0] if s else 0, s[1] if s else 255, s[2] if s else 0]
         if kind == "zebra":
             for l in ls:
                 zebra[l] = (x, z)
+    for x, y, z, face, kind, sig, cross in con.execute("SELECT f.x, f.y, f.z, f.heading, h.kind, h.signal, h.crossing FROM signal_heads h JOIN furniture f ON f.id = h.furniture"):
+        show = lamp.get(sig) or green.get(cross)
+        if show:
+            row = tiles[where(x, z)]
+            row["head"] += local(np.array([[x, y, z]]), where(x, z))[0].tolist()
+            row["headInfo"] += [kind, *show, int(round((face or 0) / 360 * 256)) % 256]
     links = defaultdict(list)
     good = {}
     for i, c, speed, name in con.execute("SELECT id, class, speed_kmh, name FROM roads WHERE status='open' AND hidden=0"):
@@ -398,6 +408,22 @@ def walking(tiles, where, local) -> None:
     place = np.column_stack([raw[:, 0] - geo.ORIGIN_E, raw[:, 2], geo.ORIGIN_N - raw[:, 1]])
     a, b, kind = d["a"].astype(np.int64), d["b"].astype(np.int64), d["kind"]
     n = len(place)
+    # people walk on the real pavement: points of footpaths that lie beside it move onto it
+    streets = kerbs.Streets()
+    if streets:
+        plain = np.ones(n, bool)
+        for e in (a, b):
+            plain[e[~np.isin(kind & 15, (0, 2, 7))]] = False
+        # subways and bridges stay where they are
+        level = np.abs(ground.Ground.load(ground.WORK / "fit.npz").at(raw[:, 0], raw[:, 1]) - raw[:, 2]) < 0.6
+        deep = ~level
+        for e, f in ((a, b), (b, a)):  # nor do the ends of their ramps
+            plain[e[deep[f]]] = False
+        foot = np.flatnonzero(plain & level & (np.bincount(np.r_[a, b], minlength=n) > 0))
+        moved = streets.onto_pavement(raw[foot, :2])
+        far = np.hypot(*(moved - raw[foot, :2]).T)
+        place[foot, 0], place[foot, 2] = moved[:, 0] - geo.ORIGIN_E, geo.ORIGIN_N - moved[:, 1]
+        print(f"  {np.count_nonzero(far > 0.05):,} of {len(foot):,} points of footpaths moved onto the pavement, {far[far > 0.05].mean():.1f} m on average")
     deg = np.bincount(np.r_[a, b], minlength=n)
     ends = np.r_[a, b]
     other = np.r_[b, a]
@@ -412,6 +438,7 @@ def walking(tiles, where, local) -> None:
     anchor = ((deg != 2) | (k0 != k1)).tolist()
     used = bytearray(len(a))
     chains, total = 0, 0
+    small, seats = [], []  # streets with only a middle line, and where their numbers go
     for s in range(n):
         if not anchor[s]:
             continue
@@ -441,8 +468,17 @@ def walking(tiles, where, local) -> None:
                 r["walk"].append(local(piece, t))
                 r["walkSize"].append(len(piece))
                 r["walkKind"].append(kind_[e])
+                r["walkOff"] += [0, 0]
+                if kind_[e] & 15 == 4:
+                    small.append(np.column_stack([piece[:, 0] + geo.ORIGIN_E, geo.ORIGIN_N - piece[:, 2]]))
+                    seats.append((r["walkOff"], len(r["walkOff"]) - 2))
                 chains += 1
                 total += len(piece)
+    off, safe = streets.sides(small)
+    for (row, at), o, k in zip(seats, off, safe, strict=True):
+        for way in (0, 1):  # decimetres; odd numbers say that there is a pavement
+            row[at + way] = int(round(o[way] * 5)) * 2 + int(k[way])
+    print(f"  {len(small):,} walking links along streets without a drawn footpath: {safe[:, 0].mean():.0%} have a pavement beside them")
     print(f"  {chains:,} walking links with {total:,} points")
 
 
@@ -464,15 +500,19 @@ def nice(street: str) -> str:
     return " ".join(w if any(c.isdigit() for c in w) else w.capitalize() for w in street.split()) if street.isupper() else street
 
 
-def run() -> None:
+def run(small: bool = False) -> None:
+    """`small`: only play.bin, not the packs of the tiles."""
     con = db.connect()
     start = time.time()
     w = tilefile.Writer()
     trains(con, w)
     buses(con, w)
     places(con, w)
+    travel.add(w, con)
     OUT.write_bytes(gzip.compress(w.to_bytes(), 9, mtime=0))
     print(f"  play.bin {OUT.stat().st_size / 1e6:.2f} MB, {time.time() - start:.0f} s")
+    if small:
+        return
     tiles, where, local = lanes(con)
     walking(tiles, where, local)
     doors(con, tiles, where, local)
@@ -492,9 +532,12 @@ def run() -> None:
         w.add("laneId", r["laneId"], "i4", 1)
         w.add("linkTo", r["linkTo"], "i4", 1)
         w.add("walk", join("walk"), "i2", 3)
+        w.add("walkOff", r["walkOff"], "i1", 2)
         w.add("door", r["door"], "i2", 3)
         w.add("signal", r["signal"], "i2", 3)
         w.add("cross", r["cross"], "i2", 3)
+        w.add("head", r["head"], "i2", 3)
+        w.add("headInfo", r["headInfo"], "u2", 5)
         for k, kind in (("laneSize", "u1"), ("laneInfo", "u1"), ("laneStop", "u2"), ("laneLight", "u2"), ("linkCount", "u1"), ("linkTurn", "u1"), ("walkSize", "u1"), ("walkKind", "u1"), ("doorStyle", "u1"), ("doorStoreys", "u1"), ("signalInfo", "u2"), ("crossInfo", "u2")):
             w.add(k, r[k], kind)
         packs[tilefile.pack_of(t)][f"{t[0]}_{t[1]}"] = w.to_bytes()
@@ -509,4 +552,5 @@ def run() -> None:
 
 
 if __name__ == "__main__":
-    run()
+    import sys
+    run("--small" in sys.argv)

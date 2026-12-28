@@ -3,6 +3,7 @@ import { CanvasTexture, DoubleSide, Group, Mesh, MeshBasicMaterial, MeshLambertM
 import { Mesher } from '../mesher';
 import { luck, pick } from '../sim/core';
 import { goodsFor, shopName } from '../sim/goods';
+import { hall } from './halls';
 import type { Wall } from './surface';
 
 export interface Use { x: number; z: number; r: number; label: string; act: string; arg?: string }
@@ -48,7 +49,7 @@ export function sign(to: Group, text: string, x: number, y: number, z: number, t
   to.add(m);
 }
 
-class Builder {
+export class Builder {
   readonly m = new Mesher();
   readonly walls: Wall[] = [];
   readonly uses: Use[] = [];
@@ -123,7 +124,7 @@ class Builder {
   }
 }
 
-const doorWay = (b: Builder, act = 'leave', label = 'Leave') => {
+export const doorWay = (b: Builder, act = 'leave', label = 'Leave') => {
   const z = b.d / 2;
   b.m.box(0, 0, z - 0.03, 0.85, 0.03, 2.25, 0, 0x8a6a4a);
   b.m.box(0, 0.05, z - 0.07, 0.72, 0.02, 2.05, 0, 0xa9c4cc);
@@ -156,7 +157,7 @@ function shop(kind: string, id: number, name: string): Room {
   return b.done(kind, name, entry);
 }
 
-export interface RoomInfo { kind: string; id: number; name: string; kinds?: string[]; extra?: { exits?: string[]; platforms?: { id: number; label: string; colour: string }[]; floor?: number; flat?: boolean } }
+export interface RoomInfo { kind: string; id: number; name: string; kinds?: string[]; extra?: { /** Words on the boards of an airport or a ferry terminal. */ lines?: string[]; code?: string; country?: 'malaysia' | 'japan' | 'singapore'; solid?: number; at?: { x: number; y: number; z: number }; exits?: string[]; platforms?: { id: number; label: string; colour: string }[]; floor?: number; flat?: boolean } }
 
 export function makeRoom(o: RoomInfo): Room {
   const { kind, id } = o;
@@ -415,6 +416,7 @@ export function makeRoom(o: RoomInfo): Room {
       b.at(-2.4, 0.4, 1.2, 'phone', '', 0.5);
       return b.done('lobby', name, entry);
     }
+    case 'terminal': case 'airside': case 'lounge': case 'arrivals': case 'abroad': case 'pier': return hall(o);
     default: return shop(kind, id, name);
   }
 }

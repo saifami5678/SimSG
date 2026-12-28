@@ -14,6 +14,11 @@ import { JOBS } from '../sim/life';
 import { mood } from '../materials';
 import { weather } from '../sim/weather';
 
+// ---- the addresses of the sister worlds, if there are any yet ----
+const sister = document.createElement('script');
+sister.src = 'worlds.js';
+document.head.append(sister);
+
 // ---- storage that also works where the browser allows none ----
 const memory = new Map<string, string>();
 const store: Store = (() => {

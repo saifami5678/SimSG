@@ -67,7 +67,7 @@ export class Festive {
   name = '';
 
   /** `lamps` gives the lamp posts of the loaded city: x, ground height, z and the direction of the arm. */
-  update(eye: { x: number; z: number }, month: number, date: number, version: number, lamps: () => Iterable<[number, number, number, number]>): void {
+  update(eye: { x: number; z: number }, month: number, date: number, version: number, lamps: () => Iterable<[number, number, number, number, number]>): void {
     // in daylight they are paint, at night they shine
     this.material.color.setScalar(0.62 + 0.5 * mood.uNight.value);
     this.glow.opacity = 0.11 * mood.uNight.value;
@@ -78,7 +78,7 @@ export class Festive {
     for (const m of this.mesh.values()) m.visible = false;
     for (const f of FEASTS) {
       if (!inSeason(f, month, date) || !f.streets.some((s) => off(eye.x, eye.z, s) < 420)) continue;
-      const found: [number, number, number, number][] = [];
+      const found: [number, number, number, number, number][] = [];
       for (const l of lamps()) if (Math.hypot(l[0] - eye.x, l[2] - eye.z) < 480 && f.streets.some((s) => off(l[0], l[2], s) < (f.streets === GEYLANG ? 90 : 26))) found.push(l);
       if (!found.length) continue;
       this.name = f.name;

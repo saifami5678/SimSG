@@ -145,7 +145,7 @@ def things(con: sqlite3.Connection, w: dict, say=print) -> dict:
     f = furniture.load(con, w, bus["stop_way"], hide=hide)
     say(f"street furniture: {sum(f['count'].values()):,} pieces")
     w["walk"].save()
-    count = plants(con, {k: w[k] for k in ("edges", "road_h", "tracks", "road_tunnel")}, hide)
+    count = plants(con, {k: w[k] for k in ("edges", "road_h", "tracks", "road_tunnel", "road_level")}, hide)
     say(f"trees: {count:,}")
     out = {"bus": bus, "buildings": b, "doors": doors, "furniture": f, "trees": count}
     with (WORK / "things.pkl").open("wb") as fh:
@@ -156,7 +156,12 @@ def things(con: sqlite3.Connection, w: dict, say=print) -> dict:
 def plants(con: sqlite3.Connection, w: dict, hide) -> int:
     c = nature.cover(ground.land_shape(), hide)
     np.savez_compressed(nature.COVER, c=c)
-    trees = nature.trees(c, w["edges"], w["road_h"], nature.no_tree_shapes(con, w))
+    room = {"lamp": 2.6, "signal": 5.0, "bus stop": 6.5, "taxi stand": 4.0, "name sign": 2.2, "speed sign": 3.0, "no entry": 3.0, "station sign": 4.0, "control box": 1.5, "mirror": 2.0, "bench": 1.2, "vending": 1.5}
+    posts = np.array([(x + geo.ORIGIN_E, geo.ORIGIN_N - z, room[k]) for k, x, z in con.execute("SELECT kind, x, z FROM furniture") if k in room])
+    exits = [(x + geo.ORIGIN_E, geo.ORIGIN_N - z, 7.0) for x, z in con.execute("SELECT x, z FROM station_exits")]
+    doors = [(x + geo.ORIGIN_E, geo.ORIGIN_N - z, 3.0) for x, z in con.execute("SELECT door_x, door_z FROM buildings WHERE door_x IS NOT NULL")]
+    posts = np.array([*posts, *exits, *doors])
+    trees = nature.trees(c, w["edges"], w["road_h"], nature.no_tree_shapes(con, w), posts=posts)
     np.savez_compressed(nature.TREES, **trees)
     return len(trees["e"])
 

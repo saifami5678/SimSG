@@ -48,7 +48,7 @@ describe('the inside of a building', () => {
     const [p, size, of, style, low, high, base, info] = ['house', 'houseRing', 'houseRingOf', 'houseStyle', 'houseLow', 'houseHigh', 'houseBase', 'houseInfo'].map((k) => tile.get(k));
     const rings: number[][][] = [];
     for (let r = 0, k = 0; r < size!.length; k += size![r++]!) (rings[of![r]!] ??= []).push(Array.from({ length: size![r]! * 2 }, (_, i) => p![k * 2 + i]! * (i % 2 ? -UNIT : UNIT)));
-    let [open, all, good] = [0, 0, 0];
+    let [open, all, good, up, flights] = [0, 0, 0, 0, 0];
     rings.forEach((list, b) => {
       if (!canOpen(style![b]!) || low![b] || high![b]! < 24) return;
       all++;
@@ -60,10 +60,18 @@ describe('the inside of a building', () => {
       const st = plan.storey(plan.count - 1);
       if (st.reach > 0.85) good++;
       for (const w of st.walls) expect(w.b).toBeGreaterThan(w.a);
+      // somebody 70 cm wide can walk from the front door to the stairs
+      if (!plan.stairs || plan.count < 2) return;
+      flights++;
+      const foot = plan.stairAt(-0.6, plan.stairs.wide / 2);
+      const door = plan.arrive(plan.door!.storey)!;
+      const last = plan.way(plan.storey(plan.door!.storey), door.u, door.v, ...foot)?.at(-1);
+      if (last && Math.hypot(last[0] - foot[0], last[1] - foot[1]) < 1) up++;
     });
     expect(all).toBeGreaterThan(15);
     expect(open / all).toBeGreaterThan(0.95);
     expect(good / open).toBeGreaterThan(0.9);
+    expect(up / flights).toBeGreaterThan(0.98);
   });
   it('keeps canopies, tanks and protected places shut', () => {
     for (const [i, h] of HOUSES.entries()) if (['Canopy', 'Tank', 'Protected place'].includes(h.name)) expect(canOpen(i)).toBe(false);

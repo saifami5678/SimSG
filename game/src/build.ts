@@ -1,6 +1,7 @@
 /** Turns one tile file into triangles. Everything is measured from the tile's south-west corner: x east, z south (so z is negative), y up. */
 import { CORE, deck, POST } from './deck';
 import { ASPHALT, BOX_COLOUR, CONCRETE, DECK, dice, HOUSES, KERB, mapped, PAINT, PATH_COLOUR, PATH_HALF, roofTint, shade, STEEL } from './look';
+import { CYCLE, FOOT, GRAVEL, Land, ROAD } from './land';
 import { fill, Mesher, turnOf } from './mesher';
 import { STYLES } from './network';
 import { type Tile, UNIT } from './tilefile';
@@ -24,8 +25,7 @@ export interface Built {
   houseStart: number[];
   /** For every building: where the triangles of its walls begin and end. */
   houseWalls: number[];
-  /** Triangles of `solid` that people and cars go on: pairs of first and last index. */
-  walked: number[];
+  land: Land;
 }
 
 /** Unpack an outline: metres, z turned round. */
@@ -74,17 +74,20 @@ export interface Show {
 }
 
 export function build(tile: Tile, full: boolean, marks: MarkStyle[], show: Show): Built {
-  const out: Built = { solid: new Mesher(), under: new Mesher(), houses: new Mesher(true), paint: new Mesher(true), rails: new Mesher(true), water: new Mesher(), houseStart: [], houseWalls: [], walked: [] };
+  const out: Built = { solid: new Mesher(), under: new Mesher(), houses: new Mesher(true), paint: new Mesher(true), rails: new Mesher(true), water: new Mesher(), houseStart: [], houseWalls: [], land: new Land(tile, full) };
   if (show.roads) roads(tile, out, full);
-  out.walked.push(0, out.solid.ni);
+  field(tile, out);
+  decks(tile, out);
+  if (show.tracks) beds(tile, out.land);
+  floors(tile, out.land, full);
+  out.land.settle();
   water(tile, out);
   if (show.tracks) tracks(tile, out, full);
   boxes(tile, out);
   houses(tile, out, full);
-  const from = out.solid.ni;
   if (show.paths) paths(tile, out);
-  out.walked.push(from, out.solid.ni);
   if (show.roads) paint(tile, out, marks);
+  stripes(tile, out);
   lines(tile, out, full);
   if (full && show.lanes) lanes(tile, out);
   return out;
@@ -98,12 +101,31 @@ function roads(t: Tile, out: Built, full: boolean): void {
   const [size, of, side, land, kind] = [t.get('roadRing'), t.get('roadRingOf'), t.get('roadSide'), t.get('roadLand'), t.get('roadKind')];
   const first: number[] = [];
   for (let i = 0, s = 0; i < size.length; s += size[i++]!) first.push(s);
+  out.land.paint.begin();
   groups(of).forEach((ids, poly) => {
     const what = kind[poly]!;
     const m = what === TUNNEL ? out.under : out.solid;
     const rings = ids.map((i) => ring(p, first[i]!, size[i]!, 3));
     const colour = what === TUNNEL ? 0x6a6d6e : what === RAIL_CUT ? 0x857e72 : ASPHALT;
+    const from = m.ni;
     surface(rings, (x, y, z) => m.vertex(x, y, z, 0, 1, 0, colour), m);
+    if (what !== RAISED && what !== TUNNEL) {
+      // the land fits itself to the road, and makes room for it
+      const q = m.pos;
+      for (let i = from; i < m.ni; i += 3) {
+        const [a, b, c] = [m.index[i]! * 3, m.index[i + 1]! * 3, m.index[i + 2]! * 3];
+        out.land.fit(q[a]!, q[a + 1]!, -q[a + 2]!, q[b]!, q[b + 1]!, -q[b + 2]!, q[c]!, q[c + 1]!, -q[c + 2]!);
+      }
+      rings.forEach((r, k) => {
+        // every outline must run the same way round, and every hole the other way
+        const way = turnOf(p, first[ids[k]!]! * 3, size[ids[k]!]!, 3) > 0 === (k === 0);
+        for (let i = 0; i < r.length; i += 3) {
+          const j = (i + 3) % r.length;
+          const [u, v] = way ? [i, j] : [j, i];
+          out.land.paint.side(r[u]!, -r[u + 2]!, r[v]!, -r[v + 2]!);
+        }
+      });
+    }
     if (what === RAISED) surface(rings, (x, y, z) => m.vertex(x, y - 1.2, z, 0, -1, 0, shade(DECK, 0.62)), m, true);
     if (what === TUNNEL) {
       let k = 0;
@@ -130,6 +152,7 @@ function roads(t: Tile, out: Built, full: boolean): void {
         if (s === KERB_SIDE) {
           m.wall(x0, z0, x1, z1, y0 - 0.02, y1 - 0.02, y0 + 0.13, y1 + 0.13, -ox, -oz, KERB);
           strip(m, x0, y0 + 0.13, z0, x1, y1 + 0.13, z1, ox * 0.28, oz * 0.28, KERB);
+          m.wall(x0 + ox * 0.28, z0 + oz * 0.28, x1 + ox * 0.28, z1 + oz * 0.28, y0 - 0.45, y1 - 0.45, y0 + 0.13, y1 + 0.13, ox, oz, KERB);
           continue;
         }
         const [g0, g1] = [land[at + i]! * UNIT, land[at + j]! * UNIT];
@@ -149,6 +172,141 @@ function roads(t: Tile, out: Built, full: boolean): void {
       }
     });
   });
+  out.land.paint.end(ROAD);
+}
+
+/** Jetties: a deck of concrete on posts. */
+function decks(t: Tile, out: Built): void {
+  const [p, size, of] = [t.get('deck'), t.get('deckRing'), t.get('deckRingOf')];
+  const first: number[] = [];
+  for (let i = 0, s = 0; i < size.length; s += size[i++]!) first.push(s);
+  groups(of).forEach((ids) => {
+    const m = out.solid;
+    const rings = ids.map((i) => ring(p, first[i]!, size[i]!, 3));
+    surface(rings, (x, y, z) => m.vertex(x, y - 0.03, z, 0, 1, 0, 0xb5afa2), m);
+    ids.forEach((id, k) => {
+      const r = rings[k]!;
+      const n = size[id]!;
+      const turn = turnOf(p, first[id]! * 3, n, 3) > 0 === (k === 0) ? 1 : -1;
+      let run = 0;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n;
+        const [x0, y, z0, x1, z1] = [r[i * 3]!, r[i * 3 + 1]! - 0.03, r[i * 3 + 2]!, r[j * 3]!, r[j * 3 + 2]!];
+        const d = Math.hypot(x1 - x0, z1 - z0);
+        if (d < 0.02) continue;
+        // the line between two tiles is no edge
+        const cut = [x0, x1].every((v) => v < 0.03) || [x0, x1].every((v) => v > TILE - 0.03) || [z0, z1].every((v) => v > -0.03) || [z0, z1].every((v) => v < 0.03 - TILE);
+        if (cut) continue;
+        const [ox, oz] = [(-(z1 - z0) / d) * turn, ((x1 - x0) / d) * turn];
+        m.wall(x0, z0, x1, z1, y - 0.55, y - 0.55, y, y, ox, oz, 0x9b968b);
+        for (let s = 6 - (run % 6); s < d; s += 6) m.box(x0 + ((x1 - x0) * s) / d - ox * 0.45, y - 5, z0 + ((z1 - z0) * s) / d - oz * 0.45, 0.22, 0.22, 4.5, 0, 0x8a857b);
+        run += d;
+      }
+    });
+  });
+}
+/** The airport: concrete for the aprons, tar for runways and taxiways, and the paint on them. All of it is flat on the land. */
+function field(t: Tile, out: Built): void {
+  const [p, size, of, kind] = [t.get('field'), t.get('fieldRing'), t.get('fieldRingOf'), t.get('fieldKind')];
+  if (!size.length) return;
+  const { paint } = out.land;
+  for (const [what, channel] of [[0, FOOT], [1, GRAVEL]] as const) {
+    paint.begin();
+    for (let i = 0, at = 0, last = -1; i < size.length; at += size[i++]!) {
+      const n = size[i]!;
+      const outer = of[i] !== last;
+      last = of[i]!;
+      if (kind[of[i]!] !== what) continue;
+      const way = turnOf(p, at * 2, n, 2) > 0 === outer;
+      for (let k = 0; k < n; k++) {
+        const [a, b] = [(at + k) * 2, (at + ((k + 1) % n)) * 2];
+        const [u, v] = way ? [a, b] : [b, a];
+        paint.side(p[u]! * UNIT, p[u + 1]! * UNIT, p[v]! * UNIT, p[v + 1]! * UNIT);
+      }
+    }
+    paint.end(channel);
+  }
+  const N = 101;
+  const mask = new Uint8Array(N * N);
+  const S = paint.size;
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+    const [r, c] = [Math.min(S - 1, Math.floor((i / 100) * S)), Math.min(S - 1, Math.floor((j / 100) * S))];
+    const k = (r * S + c) * 4;
+    if (paint.data[k + FOOT]! + paint.data[k + GRAVEL]! > 90) for (let a = Math.max(0, i - 1); a <= Math.min(N - 1, i + 1); a++) for (let b = Math.max(0, j - 1); b <= Math.min(N - 1, j + 1); b++) mask[a * N + b] = 1;
+  }
+  out.land.field = mask;
+}
+/** Yellow and white paint of the airport, once the land has its final shape. */
+function stripes(t: Tile, out: Built): void {
+  const [p, size, kind] = [t.get('stripe'), t.get('stripeSize'), t.get('stripeKind')];
+  const m = out.paint;
+  for (let i = 0, at = 0; i < size.length; at += size[i++]!) {
+    const [wide, colour] = STRIPES[kind[i]!]!;
+    for (let k = 0; k + 1 < size[i]!; k++) {
+      const [x0, n0, x1, n1] = [p[(at + k) * 2]! * UNIT, p[(at + k) * 2 + 1]! * UNIT, p[(at + k) * 2 + 2]! * UNIT, p[(at + k) * 2 + 3]! * UNIT];
+      const d = Math.hypot(x1 - x0, n1 - n0);
+      if (d < 0.05) continue;
+      const [ax, an] = [(-(n1 - n0) / d) * wide * 0.5, ((x1 - x0) / d) * wide * 0.5];
+      const steps = Math.ceil(d / 5);
+      let last = -1;
+      for (let s = 0; s <= steps; s++) {
+        const [x, q] = [x0 + ((x1 - x0) * s) / steps, n0 + ((n1 - n0) * s) / steps];
+        const y = out.land.at(clip(x), clip(q)) + 0.035;
+        const a = m.vertex(x + ax, y, -(q + an), 0, 1, 0, colour, 0, 0, 0);
+        m.vertex(x - ax, y, -(q - an), 0, 1, 0, colour, 0, 0, 0);
+        if (last >= 0) {
+          m.triangle(last, last + 1, a + 1);
+          m.triangle(last, a + 1, a);
+        }
+        last = a;
+      }
+    }
+  }
+}
+const clip = (v: number): number => Math.max(0, Math.min(TILE, v));
+/** Width and colour: yellow line, middle of the runway, bars, edge of the runway, letters. */
+const STRIPES: [number, number][] = [[0.34, 0xd9a92a], [0.9, 0xf2f2ee], [1.8, 0xf2f2ee], [0.9, 0xf2f2ee], [0.9, 0xf2f2ee]];
+
+/** Tracks on the ground lie in a bed of stones. */
+function beds(t: Tile, land: Land): void {
+  const info = t.get('railInfo');
+  land.paint.begin();
+  along(t, 'rail', (i, p, c, n) => {
+    if ((info[i]! & 3) !== 0) return;
+    for (let k = 0; k + 1 < n; k++) {
+      const at = (q: number, side: number): [number, number, number] => [p[q * 3]! + c[q * 2]! * side, p[q * 3 + 1]! - 0.12, -(p[q * 3 + 2]! + c[q * 2 + 1]! * side)];
+      const [a, b, d, e] = [at(k, 2.1), at(k, -2.1), at(k + 1, -2.1), at(k + 1, 2.1)];
+      land.fit(...a, ...b, ...d, 0.08);
+      land.fit(...a, ...d, ...e, 0.08);
+      quad(land, a[0], a[2], b[0], b[2], d[0], d[2], e[0], e[2]);
+    }
+  });
+  land.paint.end(GRAVEL);
+}
+
+function quad(land: Land, ...q: number[]): void {
+  let area = 0;
+  for (let i = 0; i < 8; i += 2) area += q[i]! * q[(i + 3) % 8]! - q[(i + 2) % 8]! * q[i + 1]!;
+  for (let i = 0; i < 8; i += 2) {
+    const j = (i + 2) % 8;
+    if (area > 0) land.paint.side(q[i]!, q[i + 1]!, q[j]!, q[j + 1]!);
+    else land.paint.side(q[j]!, q[j + 1]!, q[i]!, q[i + 1]!);
+  }
+}
+
+/** The land comes up, or goes down, to the ground floor of every building. */
+function floors(t: Tile, land: Land, full: boolean): void {
+  const [p, size, of, base, low, high, style] = [t.get('house'), t.get('houseRing'), t.get('houseRingOf'), t.get('houseBase'), t.get('houseLow'), t.get('houseHigh'), t.get('houseStyle')];
+  for (let r = 0, at = 0, last = -1; r < size.length; at += size[r++]!) {
+    const b = of[r]!;
+    if (b === last) continue; // courtyards inside a building stay as they are
+    last = b;
+    const look = HOUSES[style[b]!]!;
+    if (low[b] || look.name === 'Canopy') continue;
+    const ring = Float64Array.from({ length: size[r]! * 2 }, (_, k) => p[at * 2 + k]! * UNIT);
+    const deck = full && look.open > 0 && high[b]! / 10 > 8;
+    land.floor(ring, base[b]! * UNIT + (deck ? 0.03 : 0), deck ? 2.4 : 0.7);
+  }
 }
 
 /** A flat strip that runs along a line and reaches (wx, wz) to one side. */
@@ -174,7 +332,7 @@ function water(t: Tile, out: Built): void {
         const len = Math.hypot(x1 - x0, z1 - z0);
         const edge = (Math.abs(x0) < 0.03 && Math.abs(x1) < 0.03) || (Math.abs(x0 - TILE) < 0.03 && Math.abs(x1 - TILE) < 0.03) || (Math.abs(z0) < 0.03 && Math.abs(z1) < 0.03) || (Math.abs(z0 + TILE) < 0.03 && Math.abs(z1 + TILE) < 0.03);
         if (len < 0.02 || edge) continue;
-        const [b0, b1] = [bank[first[id]! + i]! * UNIT, bank[first[id]! + j]! * UNIT];
+        const [b0, b1] = [bank[first[id]! + i]! * UNIT + out.land.lift(x0, -z0), bank[first[id]! + j]! * UNIT + out.land.lift(x1, -z1)];
         out.solid.wall(x0, z0, x1, z1, r[i * 3 + 1]! - 1, r[j * 3 + 1]! - 1, Math.max(b0, r[i * 3 + 1]!), Math.max(b1, r[j * 3 + 1]!), ((z1 - z0) / len) * turn, (-(x1 - x0) / len) * turn, 0xa5a294);
       }
     });
@@ -242,12 +400,50 @@ function band(m: Mesher, p: Float64Array, c: Float64Array, n: number, at: number
   }
 }
 
+interface Passage { p: Float64Array; c: Float64Array; n: number; half: number }
+/** Does this place lie nearer to the line than `reach`? */
+function within(a: Passage, x: number, z: number, reach: number): boolean {
+  for (let k = 0; k + 1 < a.n; k++) {
+    const [ax, az] = [a.p[k * 3]!, a.p[k * 3 + 2]!];
+    const [dx, dz] = [a.p[k * 3 + 3]! - ax, a.p[k * 3 + 5]! - az];
+    const u = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    if (Math.hypot(x - ax - dx * u, z - az - dz * u) < reach) return true;
+  }
+  return false;
+}
 function paths(t: Tile, out: Built): void {
   const [kind, info] = [t.get('pathKind'), t.get('pathInfo')];
+  const land = out.land;
+  const flat: { p: Float64Array; c: Float64Array; from: number; to: number; half: number; paint: number }[] = [];
+  const low: Passage[] = [];
   along(t, 'path', (i, p, c, n) => {
     const level = (info[i]! & 3) - 1;
     const half = PATH_HALF[kind[i]!] ?? 1;
     const colour = PATH_COLOUR[kind[i]!] ?? 0xc3b9a6;
+    if (level === 0) {
+      // where the land carries the path, it is painted on the land. Elsewhere, such as on a bank or over a drain, it is a strip of its own
+      const paint = kind[i] === 9 ? CYCLE : kind[i] === 10 ? GRAVEL : FOOT;
+      const lies = (k: number): boolean => {
+        const [x0, y0, n0, x1, y1, n1] = [p[k * 3]!, p[k * 3 + 1]!, -p[k * 3 + 2]!, p[k * 3 + 3]!, p[k * 3 + 4]!, -p[k * 3 + 5]!];
+        const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, n1 - n0) / 4));
+        for (let s = 0; s <= steps; s++) {
+          const f = s / steps;
+          const [x, q] = [x0 + (x1 - x0) * f, n0 + (n1 - n0) * f];
+          const inside = x > 0.02 && q > 0.02 && x < TILE - 0.02 && q < TILE - 0.02;
+          if ((inside && !land.solid(x, q)) || Math.abs(y0 + (y1 - y0) * f - land.at(x, q)) > 0.5) return false;
+        }
+        return true;
+      };
+      const on = Array.from({ length: n - 1 }, (_, k) => lies(k));
+      for (let a = 0; a < n - 1; ) {
+        let b = a + 1;
+        while (b < n - 1 && on[b] === on[a]) b++;
+        if (on[a]) flat.push({ p, c, from: a, to: b, half, paint });
+        else drape(out.solid, land, p, c, a, b, half, colour);
+        a = b;
+      }
+      return;
+    }
     const m = level < 0 ? out.under : out.solid;
     ribbon(m, p, c, n, -half, half, level > 0 ? 0 : 0.03, colour);
     if (level > 0) {
@@ -264,11 +460,90 @@ function paths(t: Tile, out: Built): void {
         ribbon(m, p, c, n, -half - 0.4, half + 0.4, 2.65, 0xb9bebc, true);
       }
     }
-    if (level < 0) {
-      band(m, p, c, n, half, 0, 2.8, false, 0xc7c4ba);
-      band(m, p, c, n, -half, 0, 2.8, true, 0xc7c4ba);
-    }
+    if (level < 0) low.push({ p, c, n, half });
   });
+  // the walls of subways stay open where another passage joins
+  for (const a of low) for (const s of [-1, 1]) for (let k = 0; k + 1 < a.n; k++) {
+    const at = (q: number, v: number) => a.p[(k + q) * 3 + v]! + (v === 1 ? 0 : a.c[(k + q) * 2 + (v >> 1)]! * a.half * s);
+    const [x0, y0, z0, x1, y1, z1] = [at(0, 0), at(0, 1), at(0, 2), at(1, 0), at(1, 1), at(1, 2)];
+    const d = Math.hypot(x1 - x0, z1 - z0);
+    if (d < 0.05) continue;
+    const steps = Math.max(1, Math.ceil(d / 0.8));
+    const [ox, oz] = [-a.c[k * 2]! * s, -a.c[k * 2 + 1]! * s];
+    let from = -1;
+    for (let q = 0; q <= steps; q++) {
+      const f = (q + 0.5) / steps;
+      const open = q === steps || low.some((b) => b !== a && within(b, x0 + (x1 - x0) * f, z0 + (z1 - z0) * f, b.half - 0.05));
+      if (!open && from < 0) from = q;
+      if (open && from >= 0) {
+        const [u, v] = [from / steps, q / steps];
+        out.under.wall(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u, x0 + (x1 - x0) * v, z0 + (z1 - z0) * v, y0 + (y1 - y0) * u, y0 + (y1 - y0) * v, y0 + (y1 - y0) * u + 2.8, y0 + (y1 - y0) * v + 2.8, ox, oz, 0xc7c4ba);
+        from = -1;
+      }
+    }
+  }
+  for (const paint of [FOOT, CYCLE]) {
+    land.paint.begin();
+    if (paint === FOOT) pavements(t, land);
+    for (const f of flat) if (f.paint === paint) for (let k = f.from; k < f.to; k++) {
+      const [x0, n0, x1, n1] = [f.p[k * 3]!, -f.p[k * 3 + 2]!, f.p[k * 3 + 3]!, -f.p[k * 3 + 5]!];
+      const [a, b, c, d] = [f.c[k * 2]! * f.half, -f.c[k * 2 + 1]! * f.half, f.c[k * 2 + 2]! * f.half, -f.c[k * 2 + 3]! * f.half];
+      quad(land, x0 + a, n0 + b, x0 - a, n0 - b, x1 - c, n1 - d, x1 + c, n1 + d);
+    }
+    land.paint.end(paint);
+  }
+  // gravel tracks share their colour with the beds of the railway, which are in the picture already
+  if (flat.some((f) => f.paint === GRAVEL)) {
+    land.paint.begin();
+    for (const f of flat) if (f.paint === GRAVEL) for (let k = f.from; k < f.to; k++) {
+      const [x0, n0, x1, n1] = [f.p[k * 3]!, -f.p[k * 3 + 2]!, f.p[k * 3 + 3]!, -f.p[k * 3 + 5]!];
+      const [a, b, c, d] = [f.c[k * 2]! * f.half, -f.c[k * 2 + 1]! * f.half, f.c[k * 2 + 2]! * f.half, -f.c[k * 2 + 3]! * f.half];
+      quad(land, x0 + a, n0 + b, x0 - a, n0 - b, x1 - c, n1 - d, x1 + c, n1 + d);
+    }
+    land.paint.end(GRAVEL);
+  }
+}
+
+/** The pavements beside the roads, with their real outlines. */
+function pavements(t: Tile, land: Land): void {
+  const [p, size, of] = [t.get('pave'), t.get('paveRing'), t.get('paveRingOf')];
+  for (let i = 0, at = 0, last = -1; i < size.length; at += size[i++]!) {
+    const n = size[i]!;
+    const outer = of[i] !== last;
+    last = of[i]!;
+    const way = turnOf(p, at * 2, n, 2) > 0 === outer;
+    for (let k = 0; k < n; k++) {
+      const [a, b] = [(at + k) * 2, (at + ((k + 1) % n)) * 2];
+      const [u, v] = way ? [a, b] : [b, a];
+      land.paint.side(p[u]! * UNIT, p[u + 1]! * UNIT, p[v]! * UNIT, p[v + 1]! * UNIT);
+    }
+  }
+}
+
+/** A path that lies on its own strip: never below the land. */
+function drape(m: Mesher, land: Land, p: Float64Array, c: Float64Array, from: number, to: number, half: number, colour: number): void {
+  let last = -1;
+  for (let k = from; k < to; k++) {
+    const len = Math.hypot(p[k * 3 + 3]! - p[k * 3]!, p[k * 3 + 5]! - p[k * 3 + 2]!);
+    const steps = Math.max(1, Math.ceil(len / 3));
+    for (let s = k === from ? 0 : 1; s <= steps; s++) {
+      const f = s / steps;
+      const mix = (a: ArrayLike<number>, i: number, j: number) => a[i]! + (a[j]! - a[i]!) * f;
+      const [x, y, z, cx, cz] = [mix(p, k * 3, k * 3 + 3), mix(p, k * 3 + 1, k * 3 + 4), mix(p, k * 3 + 2, k * 3 + 5), mix(c, k * 2, k * 2 + 2), mix(c, k * 2 + 1, k * 2 + 3)];
+      const top = (side: number): number => {
+        const [u, v] = [x + cx * side, -(z + cz * side)];
+        const g = land.solid(u, v) ? land.at(u, v) : -1e9;
+        return Math.max(y, g < y + 1.2 ? g : -1e9) + 0.04;
+      };
+      const a = m.vertex(x - cx * half, top(-half), z - cz * half, 0, 1, 0, colour);
+      m.vertex(x + cx * half, top(half), z + cz * half, 0, 1, 0, colour);
+      if (last >= 0) {
+        m.triangle(last, a, a + 1);
+        m.triangle(last, a + 1, last + 1);
+      }
+      last = a;
+    }
+  }
 }
 
 function tracks(t: Tile, out: Built, full: boolean): void {
@@ -393,6 +668,11 @@ function lines(t: Tile, out: Built, full: boolean): void {
   };
   along(t, 'line', (i, p, c, n) => {
     const k = kind[i]!;
+    for (let q = 0; q < n * 3; q += 3) {
+      // what stands on the land moves with it
+      const [x, y] = [p[q]!, -p[q + 2]!];
+      if (Math.abs(p[q + 1]! - out.land.before(x, y)) < 0.5) p[q + 1]! += out.land.lift(x, y);
+    }
     const luck = dice(i * 13 + Math.round(p[0]! * 3));
     const end = n * 3 - 3;
     const turn = Math.atan2(p[end]! - p[0]!, -(p[end + 2]! - p[2]!));

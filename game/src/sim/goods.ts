@@ -24,6 +24,9 @@ const SHOPS: Record<string, Item[]> = {
   books: [I('novel', 'Paperback novel', 2290, { mood: 8, keep: true, kind: 'book' }), I('map', 'Walking guide to the city', 1890, { mood: 5, keep: true, kind: 'book' }), I('stationery', 'Notebook and pens', 890, { mood: 3, keep: true, kind: 'home' })],
   'home goods': [I('plant', 'Pandan plant in a pot', 690, { mood: 6, keep: true, kind: 'plant' }), I('lamp', 'Reading lamp', 3490, { mood: 4, keep: true, kind: 'home' }), I('pan', 'Non-stick pan', 2990, { keep: true, kind: 'home' }), I('pillow', 'Better pillow', 3990, { energy: 1, mood: 4, keep: true, kind: 'pillow' })],
   petrol: [I('petrol', 'Petrol, full tank', 9800, { kind: 'petrol' }), I('water', 'Bottled water', 180, { drink: 30 }), I('bun', 'Hot bun', 220, { food: 14, mood: 2 })],
+  // abroad: prices in Singapore dollars, after changing
+  'food malaysia': [I('nasi-kandar', 'Nasi kandar', 420, { food: 55, mood: 9 }), I('assam-laksa', 'Penang laksa', 380, { food: 44, mood: 9, drink: 5 }), I('hokkien-mee-kl', 'Dark Hokkien mee', 480, { food: 52, mood: 9 }), I('roti-canai', 'Roti canai with dhal', 150, { food: 30, mood: 7 }), I('teh-ais', 'Iced milk tea', 110, { drink: 20, energy: 6, mood: 6 }), I('apam', 'Apam balik', 130, { food: 18, mood: 8 })],
+  'food japan': [I('ramen', 'Ramen', 980, { food: 55, drink: 8, mood: 11 }), I('soba', 'Cold buckwheat noodles', 820, { food: 46, mood: 8, health: 2 }), I('curry-rice', 'Curry rice', 850, { food: 58, mood: 9 }), I('onigiri-jp', 'Rice ball with salmon', 180, { food: 20, mood: 5 }), I('green-tea', 'Hot green tea', 160, { drink: 24, energy: 5, mood: 5, health: 1 }), I('taiyaki', 'Fish-shaped cake with red beans', 220, { food: 18, mood: 9 })],
   bar: [I('mocktail', 'Calamansi soda', 980, { drink: 22, mood: 9 }), I('wings', 'Chicken wings', 1290, { food: 30, mood: 8 }), I('nuts', 'Spiced nuts', 690, { food: 10, mood: 4 })],
 };
 SHOPS['restaurant'] = SHOPS.food;
@@ -37,7 +40,7 @@ export const findItem = (id: string): Item | undefined => Object.values(SHOPS).f
 /** Opening and closing hours for each kind of place, on working days, Saturdays, Sundays. */
 const HOURS: Record<string, [number, number]> = {
   hawker: [6, 22], kopitiam: [6, 23], food: [11, 22], cafe: [8, 21], supermarket: [7, 23], convenience: [0, 24], clothes: [10.5, 21.5], electronics: [10.5, 21.5], pharmacy: [10, 21.5], clinic: [8.5, 21], cinema: [10, 24], gym: [6, 23], library: [10, 21], atm: [0, 24], hotel: [0, 24], park: [0, 24], school: [7, 18], community: [9, 22], petrol: [0, 24], bakery: [8, 21], books: [10.5, 21.5],
-  mall: [10, 22], museum: [10, 19], attraction: [9, 20], worship: [7, 21], police: [0, 24], hospital: [0, 24], bar: [17, 24], salon: [10, 20.5], sports: [7, 22], toilets: [0, 24], 'home goods': [10, 21.5], office: [8, 20], station: [5.3, 24.4],
+  mall: [10, 22], museum: [10, 19], attraction: [9, 20], worship: [7, 21], police: [0, 24], hospital: [0, 24], bar: [17, 24], salon: [10, 20.5], sports: [7, 22], toilets: [0, 24], 'home goods': [10, 21.5], office: [8, 20], 'food malaysia': [0, 24], 'food japan': [0, 24], station: [5.3, 24.4],
 };
 export function openAt(kind: string, id: number, t: number): boolean {
   const [a, b] = HOURS[kind] ?? [9, 21];

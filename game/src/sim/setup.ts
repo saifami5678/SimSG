@@ -1,6 +1,8 @@
 /** Reads play.bin: stations, platforms, services, stops and places. Works without a screen, so tests use it too. */
 import type { Tile } from '../tilefile';
 import { Track } from './core';
+import { Harbour, readBoats } from './boats';
+import { Airport, readAir } from './flights';
 import { makeService, type Service, Transit } from './transit';
 
 export interface Station { code: string; codes: string[]; name: string; zh: string; ms: string; ta: string; x: number; z: number; layout: string; open: boolean; exits: Exit[]; platforms: number[] }
@@ -9,7 +11,7 @@ export interface Platform { station: number; line: string; dir: number; y: numbe
 export interface BusStop { code: string; name: string; road: string; x: number; y: number; z: number }
 export interface Spot { id: number; kind: string; x: number; z: number; name: string; has: number; shops: number }
 
-export interface Play { stations: Station[]; platforms: Platform[]; stops: BusStop[]; places: Spot[]; services: Service[]; transit: Transit; kinds: string[]; station(name: string): Station }
+export interface Play { stations: Station[]; platforms: Platform[]; stops: BusStop[]; places: Spot[]; services: Service[]; transit: Transit; kinds: string[]; station(name: string): Station; airport: Airport | null; harbour: Harbour; port: { cranes: [number, number, number][]; ships: [number, number, number, number][]; /** Blocks of containers: x, z, direction, kind. */ stacks: Float32Array } }
 
 /** Food halls run by companies: they get an invented name, like every other shop. Public hawker centres keep theirs. */
 const PRIVATE = /hawkers' street|happy hawkers|tangs|kim san leng|meng soon|^sg hawker|market square|marketplace|yi jia|kai xiang|lucky market|old street|guoco|koufu/i;
@@ -58,5 +60,10 @@ export function setup(bin: Tile, busLines: Float32Array[], busList: [string, num
   const places: Spot[] = Array.from(pk, (k, i) => ({ id: i, kind: m.placeKinds[k], x: xz[i * 2] / 10, z: xz[i * 2 + 1] / 10, name: PRIVATE.test(m.placeNames[pn[i]] ?? '') ? '' : (m.placeNames[pn[i]] ?? ''), has: has[i] ?? 0, shops: shops[i] ?? 0 }))
     // the map also holds a strip of Johor, where no bus stop of ours is near
     .filter((s) => !(s.x < -6500 && s.z < -18500) && stops.some((b) => Math.abs(b.x - s.x) < 1500 && Math.abs(b.z - s.z) < 1500));
-  return { stations, platforms, stops, places, services, transit: new Transit(services), kinds: m.placeKinds, station: (n) => stations.find((s) => s.name === n && s.open)! };
+  const air = readAir(bin);
+  const [sa, st, sk] = [bin.get('stackAt'), bin.get('stackTurn'), bin.get('stackKind')];
+  const stacks = new Float32Array(sk.length * 4);
+  for (let i = 0; i < sk.length; i++) stacks.set([sa[i * 2], sa[i * 2 + 1], (st[i] / 128) * Math.PI, sk[i]], i * 4);
+  const port = { cranes: [], ships: [], ...(bin.meta as { port?: Partial<Play['port']> }).port, stacks };
+  return { airport: air && new Airport(air), harbour: new Harbour(readBoats(bin)), port, stations, platforms, stops, places, services, transit: new Transit(services), kinds: m.placeKinds, station: (n) => stations.find((s) => s.name === n && s.open)! };
 }

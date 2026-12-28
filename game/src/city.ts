@@ -1,11 +1,13 @@
 /** Loads the detailed tiles around the camera, builds them a little at a time, and throws them away when you fly on. */
-import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Group, LinearFilter, type Material, Mesh, NearestFilter, RedFormat, RGBAFormat, SRGBColorSpace, UnsignedByteType, type Vector3 } from 'three';
+import { BufferAttribute, BufferGeometry, ClampToEdgeWrapping, DataTexture, Group, LinearFilter, LinearMipmapLinearFilter, type Material, Mesh, NearestFilter, RedFormat, RGBAFormat, SRGBColorSpace, UnsignedByteType, type Vector3 } from 'three';
 import { build, type Built, type MarkStyle, type Show, TILE } from './build';
 import { ORIGIN_E, ORIGIN_N } from './geo';
+import { FINE, type Land } from './land';
 import { COVER, dice, thing } from './look';
+import { AIRFIELD, districts, OFFICES, OLD_TOWN, SHOPS } from './districts';
 import * as mat from './materials';
 import { fill, type Mesher } from './mesher';
-import { arrow, type Batch, LIGHT_KIND, lightShape, STEP, zebra } from './pools';
+import { arrow, type Batch, LAMP_CITY, LAMP_OLD, LIGHT_KIND, lightShape, STEP, zebra } from './pools';
 import { signs } from './signs';
 import { Packs, Tile, UNIT } from './tilefile';
 
@@ -23,7 +25,9 @@ export interface Loaded {
   houses: Mesh | null;
   houseStart: number[];
   houseWalls: number[];
-  heights: Float32Array;
+  land: Land | null;
+  /** What kind of town it is, every 5 m. The numbers are in districts.ts. */
+  area: Uint8Array;
   batches: Batch[];
   trees: Float32Array;
   cells: Float32Array;
@@ -56,6 +60,8 @@ export class Mask {
 export const MASK_GLSL = `uniform sampler2D uDetail;
 bool detailed(vec2 p) { return texture2D(uDetail, vec2((p.x + ${ORIGIN_E}.0) / 500.0 / ${Mask.W}.0, ((${ORIGIN_N}.0 - p.y) / 500.0 - 26.0) / ${Mask.H}.0)).r > 0.5; }`;
 
+/** Paving stones, before the picture of the stones themselves is laid over them. */
+const PLAZA = [0xb9, 0xb4, 0xaa] as const;
 const coverRgb = COVER.map(([, c]) => [c >> 16, (c >> 8) & 255, c & 255] as const);
 
 export class City extends Group {
@@ -148,11 +154,7 @@ export class City extends Group {
   height(x: number, z: number): number | null {
     const t = this.tiles.get(`${Math.floor((x + ORIGIN_E) / TILE)}_${Math.floor((ORIGIN_N - z) / TILE)}`);
     if (!t) return null;
-    const [u, v] = [(x - t.x) / 10, (t.z - z) / 10];
-    const [i, j] = [Math.min(49, Math.floor(v)), Math.min(49, Math.floor(u))];
-    const [a, b] = [v - i, u - j];
-    const h = (r: number, c: number) => t.heights[r * GROUND_N + c]!;
-    return h(i, j) * (1 - a) * (1 - b) + h(i + 1, j) * a * (1 - b) + h(i, j + 1) * (1 - a) * b + h(i + 1, j + 1) * a * b;
+    return t.land ? t.land.at(x - t.x, t.z - z) : 0;
   }
 
   /** Build every loaded tile again, after a layer was switched on or off. */
@@ -175,7 +177,7 @@ export class City extends Group {
     const start = performance.now();
     const made = build(tile, full, this.marks, this.show);
     const t: Loaded = {
-      key, tile, x: tile.x, z: tile.z, full, group: new Group(), under: new Group(), houses: null, houseStart: made.houseStart, houseWalls: made.houseWalls, heights: new Float32Array(GROUND_N * GROUND_N), batches: [], trees: new Float32Array(0), cells: new Float32Array(0), textures: [], floors: [], ms: 0,
+      key, tile, x: tile.x, z: tile.z, full, group: new Group(), under: new Group(), houses: null, houseStart: made.houseStart, houseWalls: made.houseWalls, land: null, area: new Uint8Array(0), batches: [], trees: new Float32Array(0), cells: new Float32Array(0), textures: [], floors: [], ms: 0,
     };
     const put = (m: Mesher, material: Material, to: Group, order = 0): Mesh | null => {
       const g = m.geometry();
@@ -229,138 +231,73 @@ export class City extends Group {
     this.mask.set(t.key, false);
   }
 
-  /** The land: a 10 m grid with the holes cut out, coloured by what grows or stands there. */
+  /** The land with its holes, coloured by what grows or stands there. */
   private ground(t: Loaded, made: Built): void {
-    const [z, cover, none] = [t.tile.get('ground'), t.tile.get('cover'), t.tile.get('noCell')];
-    if (!z.length) return;
-    const N = GROUND_N;
-    for (let i = 0; i < N * N; i++) t.heights[i] = z[i]! * UNIT;
-    this.sink(t, made);
-    const pos: number[] = [];
-    const uv: number[] = [];
-    const index: number[] = [];
-    const nor: number[] = [];
-    const h = t.heights;
-    for (let i = 0; i < N; i++)
-      for (let j = 0; j < N; j++) {
-        pos.push(j * 10, h[i * N + j]!, -i * 10);
-        uv.push((j * 2 + 0.5) / 101, (i * 2 + 0.5) / 101);
-        const dx = (h[i * N + Math.min(N - 1, j + 1)]! - h[i * N + Math.max(0, j - 1)]!) / 20;
-        const dn = (h[Math.min(N - 1, i + 1) * N + j]! - h[Math.max(0, i - 1) * N + j]!) / 20;
-        const len = Math.hypot(dx, 1, dn);
-        nor.push(-dx / len, 1 / len, dn / len);
-      }
-    for (let i = 0; i < 50; i++)
-      for (let j = 0; j < 50; j++) {
-        const c = i * 50 + j;
-        if (none.length && none[c >> 3]! & (128 >> (c & 7))) continue;
-        const a = i * N + j;
-        index.push(a, a + 1, a + N + 1, a, a + N + 1, a + N);
-      }
+    const land = made.land;
+    if (!land.known) return;
+    t.land = land;
     this.sea(t, made);
-    // the pieces around holes
-    const [patch, ring] = [t.tile.get('patch'), t.tile.get('patchRing')];
-    for (let r = 0, at = 0; r < ring.length; at += ring[r++]!) {
-      const n = ring[r]!;
-      const flat: number[] = [];
-      const first = pos.length / 3;
-      for (let k = 0; k < n; k++) {
-        const [x, y, up] = [patch[(at + k) * 3]! * UNIT, patch[(at + k) * 3 + 1]! * UNIT, patch[(at + k) * 3 + 2]! * UNIT];
-        pos.push(x, up, -y);
-        uv.push((x / 5 + 0.5) / 101, (y / 5 + 0.5) / 101);
-        nor.push(0, 1, 0);
-        flat.push(x, y);
-      }
-      if (n === 4) {
-        const ccw = (flat[2]! - flat[0]!) * (flat[5]! - flat[1]!) - (flat[4]! - flat[0]!) * (flat[3]! - flat[1]!) > 0;
-        for (const k of ccw ? [0, 1, 2, 0, 2, 3] : [0, 2, 1, 0, 3, 2]) index.push(first + k);
-      } else {
-        const f = fillFlat(flat);
-        for (const k of f) index.push(first + k);
-      }
+    const shape = land.mesh(t.tile.get('patch'), t.tile.get('patchRing'), fillFlat);
+    t.area = districts(t.tile, t.tile.get('cover'));
+    if (land.field) for (let k = 0; k < t.area.length; k++) if (land.field[k]) t.area[k] = AIRFIELD;
+    if (!shape) return;
+    const g = new BufferGeometry();
+    g.setAttribute('position', new BufferAttribute(shape.pos, 3));
+    g.setAttribute('normal', new BufferAttribute(shape.nor, 3));
+    g.setAttribute('uv', new BufferAttribute(shape.uv, 2));
+    g.setIndex(new BufferAttribute(shape.index, 1));
+    // colours every 2.5 m; the map itself has one number for every 5 m
+    const cover = t.tile.get('cover');
+    const N = FINE;
+    const rgba = new Uint8Array(N * N * 4);
+    const strip = t.area.some((a) => a >= OFFICES && a <= OLD_TOWN) ? land.between(22) : null;
+    for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
+      const k = i * N + j;
+      const [r0, c0] = [i >> 1, j >> 1];
+      const [r1, c1] = [Math.min(100, r0 + (i & 1)), Math.min(100, c0 + (j & 1))];
+      const [p, q, r, s] = [coverRgb[cover[r0 * 101 + c0] || 1]!, coverRgb[cover[r0 * 101 + c1] || 1]!, coverRgb[cover[r1 * 101 + c0] || 1]!, coverRgb[cover[r1 * 101 + c1] || 1]!];
+      const dim = 0.25 * (1 - 0.36 * land.shade[k]!);
+      const area = t.area[r0 * 101 + c0]!;
+      // in the middle of town the strip between a road and the buildings is paved, not grass
+      const paved = strip && area >= OFFICES && area <= OLD_TOWN && strip[k];
+      for (let v = 0; v < 3; v++) rgba[k * 4 + v] = paved ? PLAZA[v]! * dim * 4 : (p[v]! + q[v]! + r[v]! + s[v]!) * dim;
+      rgba[k * 4 + 3] = area + 1;
     }
-    if (index.length) {
-      const g = new BufferGeometry();
-      g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-      g.setAttribute('normal', new BufferAttribute(new Float32Array(nor), 3));
-      g.setAttribute('uv', new BufferAttribute(new Float32Array(uv), 2));
-      g.setIndex(new BufferAttribute(new Uint16Array(index), 1));
-      const rgba = new Uint8Array(101 * 101 * 4);
-      const seed = Math.round(t.x + t.z * 3);
-      for (let i = 0; i < 101 * 101; i++) {
-        const c = coverRgb[cover[i] || 1]!;
-        const k = 0.93 + 0.12 * dice(seed + i);
-        rgba[i * 4] = c[0] * k;
-        rgba[i * 4 + 1] = c[1] * k;
-        rgba[i * 4 + 2] = c[2] * k;
-        rgba[i * 4 + 3] = 255;
-      }
-      const map = new DataTexture(rgba, 101, 101, RGBAFormat);
-      map.colorSpace = SRGBColorSpace;
-      map.minFilter = map.magFilter = LinearFilter;
-      map.wrapS = map.wrapT = ClampToEdgeWrapping;
-      map.needsUpdate = true;
-      const m = mat.ground(map);
-      t.textures.push(map, m);
-      const mesh = new Mesh(g, m);
-      mesh.matrixAutoUpdate = false;
-      mesh.receiveShadow = true;
-      t.floors.push(mesh);
-      t.group.add(mesh);
-    }
+    const map = new DataTexture(rgba, N, N, RGBAFormat);
+    map.colorSpace = SRGBColorSpace;
+    map.minFilter = map.magFilter = LinearFilter;
+    map.wrapS = map.wrapT = ClampToEdgeWrapping;
+    map.needsUpdate = true;
+    const pave = new DataTexture(land.paint.data, land.paint.size, land.paint.size, RGBAFormat);
+    pave.magFilter = LinearFilter;
+    pave.minFilter = LinearMipmapLinearFilter;
+    pave.generateMipmaps = true;
+    pave.anisotropy = 4;
+    pave.wrapS = pave.wrapT = ClampToEdgeWrapping;
+    pave.needsUpdate = true;
+    pave.onUpdate = () => ((pave.image as { data: Uint8Array | null }).data = null); // it is on the graphics card now
+    const m = mat.ground(map, pave);
+    t.textures.push(map, pave, m);
+    const mesh = new Mesh(g, m);
+    mesh.matrixAutoUpdate = false;
+    mesh.receiveShadow = true;
+    t.floors.push(mesh);
+    t.group.add(mesh);
   }
 
-  /** Tunnels and subways that lie just under the ground must not stick out of it. */
+  /** Tunnels, subways and underground halls that lie just under the ground must not stick out of it. */
   private cap(t: Loaded, m: Mesher): void {
-    const [N, h] = [GROUND_N, t.heights];
-    if (!t.tile.get('ground').length) return;
+    const land = t.land;
+    if (!land) return;
     for (let k = 0; k < m.n * 3; k += 3) {
-      const [x, y] = [Math.min(49.999, Math.max(0, m.pos[k] / 10)), Math.min(49.999, Math.max(0, -m.pos[k + 2] / 10))];
-      const [j, i] = [Math.floor(x), Math.floor(y)];
-      const [fx, fy] = [x - j, y - i];
-      const e = fx > fy ? i * N + j + 1 : (i + 1) * N + j;
-      const land = fx > fy ? h[i * N + j] * (1 - fx) + h[e] * (fx - fy) + h[(i + 1) * N + j + 1] * fy : h[i * N + j] * (1 - fy) + h[e] * (fy - fx) + h[(i + 1) * N + j + 1] * fx;
-      if (m.pos[k + 1] > land - 0.06) m.pos[k + 1] = land - 0.06;
-    }
-  }
-
-  /** The land grid is coarse. Where a corner of it would stick out above a road or a path, press it down a little. */
-  private sink(t: Loaded, made: Built): void {
-    const [N, h, m] = [GROUND_N, t.heights, made.solid];
-    const at: number[] = [];
-    for (let r = 0; r < made.walked.length; r += 2) for (let i = made.walked[r]; i < made.walked[r + 1]; i += 3) {
-      const [a, b, c] = [m.index[i] * 3, m.index[i + 1] * 3, m.index[i + 2] * 3];
-      if (m.nor[a + 1] < 100) continue;
-      const long = Math.max(Math.hypot(m.pos[a] - m.pos[b], m.pos[a + 2] - m.pos[b + 2]), Math.hypot(m.pos[a] - m.pos[c], m.pos[a + 2] - m.pos[c + 2]), Math.hypot(m.pos[c] - m.pos[b], m.pos[c + 2] - m.pos[b + 2]));
-      const n = Math.min(8, Math.ceil(long / 5));
-      for (let u = 0; u <= n; u++) for (let v = 0; v <= n - u; v++) {
-        const [p, q] = [u / n, v / n];
-        const w = 1 - p - q;
-        at.push(m.pos[a] * w + m.pos[b] * p + m.pos[c] * q, m.pos[a + 1] * w + m.pos[b + 1] * p + m.pos[c + 1] * q, m.pos[a + 2] * w + m.pos[b + 2] * p + m.pos[c + 2] * q);
-      }
-    }
-    for (let round = 0; round < 3; round++) for (let k = 0; k < at.length; k += 3) {
-      const [x, y] = [at[k] / 10, -at[k + 2] / 10];
-      const [j, i] = [Math.floor(x), Math.floor(y)];
-      if (j < 0 || i < 0 || j >= N - 1 || i >= N - 1) continue;
-      const [fx, fy] = [x - j, y - i];
-      // the same two triangles as the picture
-      const [a, d] = [i * N + j, (i + 1) * N + j + 1];
-      const e = fx > fy ? i * N + j + 1 : (i + 1) * N + j;
-      const [wa, we, wd] = fx > fy ? [1 - fx, fx - fy, fy] : [1 - fy, fy - fx, fx];
-      const over = h[a] * wa + h[e] * we + h[d] * wd - at[k + 1] + 0.07;
-      if (over <= 0 || over > 1.8) continue;
-      const s = over / (wa * wa + we * we + wd * wd);
-      for (const [q, w] of [[a, wa], [e, we], [d, wd]]) {
-        const [row, col] = [Math.floor(q / N), q % N];
-        if (row && col && row < N - 1 && col < N - 1) h[q] -= s * w; // the border is shared with the next tile
-      }
+      const top = land.at(m.pos[k]!, -m.pos[k + 2]!) - 0.3;
+      if (m.pos[k + 1]! > top) m.pos[k + 1] = top;
     }
   }
 
   /** Sea in the squares that reach down to it. The big sea outside stops at the detailed tiles, so it never floods a tunnel. */
   private sea(t: Loaded, made: Built): void {
-    const h = t.heights;
+    const h = t.land!.was;
     const N = GROUND_N;
     const wet = (i: number, j: number) => j < 50 && Math.min(h[i * N + j]!, h[i * N + j + 1]!, h[(i + 1) * N + j]!, h[(i + 1) * N + j + 1]!) < 0.1;
     for (let i = 0; i < 50; i++)
@@ -382,9 +319,8 @@ export class City extends Group {
       const [x, y] = [p[i * 2]! * UNIT, p[i * 2 + 1]! * UNIT];
       const k = i * (STEP + 1);
       const luck = dice(i * 7 + Math.round(t.x));
-      const [r, c] = [Math.min(49, Math.floor(y / 10)), Math.min(49, Math.floor(x / 10))];
       out[k] = x;
-      out[k + 1] = Math.min(t.heights[r * GROUND_N + c]!, t.heights[(r + 1) * GROUND_N + c + 1]!, t.heights[r * GROUND_N + c + 1]!, t.heights[(r + 1) * GROUND_N + c]!);
+      out[k + 1] = t.land ? Math.min(t.land.at(x, y), t.land.at(x - 1, y), t.land.at(x + 1, y), t.land.at(x, y - 1), t.land.at(x, y + 1)) : 0;
       out[k + 2] = -y;
       out[k + 3] = luck * 6.283;
       out[k + 4] = info[i * 2 + 1]! / 50;
@@ -406,13 +342,20 @@ export class City extends Group {
     const lists = new Map<number, number[]>();
     const [ARROW, WORD, ZEBRA, SIGNAL] = [thing('arrow'), thing('word'), thing('zebra'), thing('signal')];
     for (let i = 0; i < kind.length; i++) {
-      const [x, y, z] = [p[i * 3]! * UNIT, p[i * 3 + 2]! * UNIT, -p[i * 3 + 1]! * UNIT];
+      const [x, z] = [p[i * 3]! * UNIT, -p[i * 3 + 1]! * UNIT];
+      let y = p[i * 3 + 2]! * UNIT;
+      if (t.land && Math.abs(y - t.land.before(x, -z)) < 0.5) y += t.land.lift(x, -z); // it stands on the land, which has moved
       const a = (turn[i]! / 128) * Math.PI;
       let k = kind[i]!;
       if (k === ARROW) arrow(made.paint, t.tile.text(text[i]!), x, y, z, a);
       else if (k === ZEBRA) zebra(made.paint, x, y, z, a, Number(t.tile.text(text[i]!)) || 6);
       if (k === ARROW || k === WORD || k === ZEBRA) continue;
       if (k === SIGNAL) k = LIGHT_KIND + lightShape(t.tile.text(text[i]!));
+      else if (k === 0 && t.area.length) {
+        const town = t.area[Math.max(0, Math.min(100, Math.round(-z / 5))) * 101 + Math.max(0, Math.min(100, Math.round(x / 5)))];
+        if (town === OLD_TOWN) k = LAMP_OLD;
+        else if (town === OFFICES || town === SHOPS) k = LAMP_CITY;
+      }
       let list = lists.get(k);
       if (!list) lists.set(k, (list = []));
       list.push(x, y, z, a, 1, 0);

@@ -7,7 +7,8 @@ const b = await chromium.launch({ executablePath: fs.globSync('/opt/pw-browsers/
 const p = await b.newPage(); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto('http://127.0.0.1:8765/page.html'); await p.waitForFunction(() => window.ready);
 const KEEP = ['Bip01','Bip01_Pelvis','Bip01_Spine','Bip01_Spine1','Bip01_Spine2','Bip01_Neck','Bip01_Head',...['L','R'].flatMap(s=>['Clavicle','UpperArm','Forearm','Hand','Thigh','Calf','Foot','Toe0'].map(k=>`Bip01_${s}_${k}`))];
 fs.mkdirSync('out', { recursive: true });
-const clips = [['walk','walk_neutral_01',0,0,24],['run','run_neutral',0,0,18],['idle','idle_neutral_01',2,6,30],['sit','sit_chair_idle_neutral_01',3,6,24],['phone','cell_phone_textmessage',2,5,24],['talk','gestic_talk_neutral_02',1,8,56],['fast','walk_fast_01',0,0,20]];
+const clips = [['walk','walk_neutral_01',0,0,32],['walk2','walk_neutral_02',0,0,32],['walk3','walk_neutral_03',0,0,32],['slow','walk_slow_01',0,0,36],['stroll','walk_stroll_01',0,0,36],['cool','walk_cool_01',0,0,32],['run','run_neutral',0,0,24],['fast','walk_fast_01',0,0,28],
+  ['idle','idle_neutral_01',2,6,30],['look','idle_look_around_01',0.1,4.3,36],['wait','idle_waiting_01',2,9,56],['sit','sit_chair_idle_neutral_01',3,6,24],['phone','cell_phone_textmessage',2,5,24],['talk','gestic_talk_neutral_02',1,8,56],['call',{m:'cell_phone_talk_01',f:'cell_phone_talk_01'},3,5,24],['brolly','umbrella_idle_01',1,3,12],['bag',{m:'hold_bag_idle',f:'hold_bag_idle_01'},1,2,8]];
 const all = { bones: KEEP, clips: [] };
 for (const sex of ['m','f']) for (const [name, file, from, len, frames] of clips) {
   const r = await p.evaluate(async ({ f, KEEP, from, len, frames }) => {
@@ -18,7 +19,7 @@ for (const sex of ['m','f']) for (const [name, file, from, len, frames] of clips
       if (len) { const w = Math.max(0, (k / frames - 0.75) / 0.25); if (w > 0) { const s2 = at(Math.max(0, from - D * (1 - k / frames))); const e = w * w * (3 - 2 * w); for (let i = 0; i < KEEP.length; i++) s[i].slerp(s2[i], e); s[KEEP.length].lerp(s2[KEEP.length], e); } }
       for (let i = 0; i < KEEP.length; i++) q.push(s[i].x, s[i].y, s[i].z, s[i].w); y.push(s[KEEP.length].x, s[KEEP.length].y, s[KEEP.length].z); }
     return { q, y, D, missing, total: a.duration };
-  }, { f: `${sex}_${file}.max.fbx`, KEEP, from, len, frames });
+  }, { f: `${sex}_${file[sex] ?? file}.max.fbx`, KEEP, from, len, frames });
   console.log(sex, name, r.D.toFixed(2), r.total.toFixed(1), r.missing.join(), r.y.slice(0, 3).map(v => v.toFixed(1)), r.y.slice(-3).map(v => v.toFixed(1)));
   all.clips.push({ sex, name, seconds: r.D, frames, q: r.q.map(v => Math.round(v * 32767)), y: r.y.map(v => Math.round(v * 100) / 100) });
 }

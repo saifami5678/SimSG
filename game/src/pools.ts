@@ -2,7 +2,7 @@
 import { type BufferGeometry, DynamicDrawUsage, Group, InstancedBufferAttribute, InstancedMesh, MeshLambertMaterial, type Vector3 } from 'three';
 import { PAINT, STEEL, THINGS, thing } from './look';
 import { Mesher } from './mesher';
-import { leafMaterial, treeShape } from './leaves';
+import type { Leaves } from './leaves';
 import { solid } from './materials';
 
 /** x, y, z, turn, size, and a tint for each thing on a tile. */
@@ -27,7 +27,7 @@ class Pool {
   put(d: Float32Array, i: number, dx: number, dz: number): void {
     if (this.count >= this.room) return;
     const [s, c, k] = [Math.sin(-d[i + 3]!), Math.cos(-d[i + 3]!), d[i + 4]!];
-    this.mesh.instanceMatrix.array.set([c * k, 0, -s * k, 0, 0, k, 0, 0, s * k, 0, c * k, 0, d[i]! + dx, d[i + 1]!, d[i + 2]! + dz, 1], this.count * 16);
+    this.mesh.instanceMatrix.array.set([c * k, 0, -s * k, 0, 0, this.mesh.instanceColor ? k * (0.88 + ((d[i + 5]! * 7.31) % 1) * 0.24) : k, 0, 0, s * k, 0, c * k, 0, d[i]! + dx, d[i + 1]!, d[i + 2]! + dz, 1], this.count * 16);
     const t = this.mesh.instanceColor;
     if (t) {
       const v = d[i + 5]!;
@@ -121,17 +121,83 @@ function tree(kind: number, near: boolean): BufferGeometry {
   return m.geometry()!;
 }
 
+/** Lamp posts by part of town: the usual one, an old-fashioned lantern, and a slim dark one for shopping and office streets. The value is the height of the light. */
+export const LAMP_OLD = 90, LAMP_CITY = 91;
+export const LAMP_HIGH: Partial<Record<number, number>> = { 0: 9, [LAMP_OLD]: 4.5, [LAMP_CITY]: 8.6 };
+
+/** A round post between two points, thinner at its end. */
+function rod(m: Mesher, a: [number, number, number], b: [number, number, number], r0: number, r1: number, colour: number, sides = 6): void {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const l = Math.hypot(d[0]!, d[1]!, d[2]!) || 1;
+  const [x, y, z] = [d[0]! / l, d[1]! / l, d[2]! / l];
+  const e = Math.abs(y) > 0.9 ? [1, 0, 0] : [z / Math.hypot(x, z), 0, -x / Math.hypot(x, z)];
+  const f = [y * e[2]! - z * e[1]!, z * e[0]! - x * e[2]!, x * e[1]! - y * e[0]!];
+  const first = m.n;
+  for (let i = 0; i <= sides; i++) {
+    const t = (i / sides) * Math.PI * 2;
+    const n = [0, 1, 2].map((k) => e[k]! * Math.cos(t) + f[k]! * Math.sin(t));
+    m.vertex(a[0] + n[0]! * r0, a[1] + n[1]! * r0, a[2] + n[2]! * r0, n[0]!, n[1]!, n[2]!, colour);
+    m.vertex(b[0] + n[0]! * r1, b[1] + n[1]! * r1, b[2] + n[2]! * r1, n[0]!, n[1]!, n[2]!, colour);
+  }
+  for (let i = 0; i < sides; i++) {
+    const k = first + i * 2;
+    // both ways round: thin things are seen from every side
+    m.triangle(k, k + 2, k + 1);
+    m.triangle(k + 1, k + 2, k + 3);
+    m.triangle(k, k + 1, k + 2);
+    m.triangle(k + 1, k + 3, k + 2);
+  }
+}
+
+function lampPost(kind: number): BufferGeometry {
+  const m = new Mesher();
+  if (kind === LAMP_OLD) {
+    const iron = 0x23312c;
+    m.box(0, -0.3, 0, 0.2, 0.2, 0.75, 0, iron);
+    rod(m, [0, 0.4, 0], [0, 0.95, 0], 0.15, 0.08, iron, 8);
+    rod(m, [0, 0.95, 0], [0, 3.75, 0], 0.065, 0.05, iron, 8);
+    rod(m, [0, 3.72, 0], [0, 3.86, 0], 0.12, 0.17, iron, 8);
+    // a glass lantern with a small roof
+    rod(m, [0, 3.86, 0], [0, 4.42, 0], 0.15, 0.24, 0xf3ead0, 6);
+    for (let k = 0; k < 6; k++) {
+      const t = (k / 6) * Math.PI * 2;
+      rod(m, [Math.cos(t) * 0.155, 3.86, Math.sin(t) * 0.155], [Math.cos(t) * 0.25, 4.42, Math.sin(t) * 0.25], 0.012, 0.012, iron, 3);
+    }
+    rod(m, [0, 4.42, 0], [0, 4.7, 0], 0.32, 0.05, iron, 6);
+    rod(m, [0, 4.7, 0], [0, 4.86, 0], 0.03, 0.01, iron, 4);
+    rod(m, [-0.42, 3.4, 0], [0.42, 3.4, 0], 0.018, 0.018, iron, 4);
+  } else if (kind === LAMP_CITY) {
+    const dark = 0x3b4246;
+    m.box(0, -0.3, 0, 0.17, 0.17, 0.55, 0, dark);
+    rod(m, [0, 0.2, 0], [0, 8.6, 0], 0.095, 0.055, dark, 8);
+    m.box(0.95, 8.62, 0, 1.05, 0.055, 0.05, 0, dark, true);
+    m.box(1.55, 8.53, 0, 0.5, 0.12, 0.08, 0, 0xe9e7d6, true);
+    // a banner hangs beside the pavement
+    rod(m, [-0.06, 5.2, 0], [-0.75, 5.2, 0], 0.016, 0.016, dark, 4);
+    rod(m, [-0.06, 3.5, 0], [-0.75, 3.5, 0], 0.016, 0.016, dark, 4);
+    m.box(-0.42, 3.53, 0, 0.29, 0.008, 1.64, 0, 0xb8453a, true);
+    m.box(-0.42, 4.2, 0, 0.2, 0.012, 0.32, 0, 0xf1ece0, true);
+  } else {
+    // the usual grey post of Singapore's roads, with a flat LED head on a curved arm
+    const grey = 0xa9b0b0;
+    m.box(0, -0.4, 0, 0.16, 0.16, 0.5, 0, 0x8d9494);
+    rod(m, [0, 0, 0], [0, 8.3, 0], 0.105, 0.065, grey, 8);
+    rod(m, [0, 8.3, 0], [0.45, 8.92, 0], 0.065, 0.055, grey, 6);
+    rod(m, [0.45, 8.92, 0], [1.55, 9.08, 0], 0.055, 0.045, grey, 6);
+    m.box(1.85, 9.02, 0, 0.42, 0.15, 0.07, 0, 0x8d9494, true);
+    m.box(1.88, 8.99, 0, 0.3, 0.11, 0.035, 0, 0xf4f2e6, true);
+    m.box(0.02, 1.1, -0.11, 0.05, 0.02, 0.5, 0, 0xe9d23c); // its number
+  }
+  return m.geometry()!;
+}
+
 /** Shapes for street furniture. Turn 0 looks north (-z). */
 function furniture(kind: number): BufferGeometry | null {
   const m = new Mesher();
   const name = THINGS[kind];
   const pole = (h: number, r = 0.05, c = STEEL, x = 0, z = 0) => m.box(x, -0.3, z, r, r, h + 0.3, 0, c);
   switch (name) {
-    case 'lamp':
-      m.box(0, -0.4, 0, 0.09, 0.09, 9.4, 0.4, 0xa9b0b0);
-      m.box(0.9, 8.9, 0, 0.9, 0.05, 0.08, 0, 0xa9b0b0, true);
-      m.box(1.9, 8.86, 0, 0.35, 0.13, 0.1, 0, 0xe9e7d6, true);
-      break;
+    case 'lamp': return lampPost(0);
     case 'bollard': m.box(0, -0.2, 0, 0.07, 0.07, 1.05, 0.4, 0xc7a23c); break;
     case 'control box': m.box(0, -0.1, 0, 0.45, 0.22, 1.35, 0, 0x9fb0a6); break;
     case 'mirror': pole(2.4); m.box(0, 2.2, -0.08, 0.4, 0.05, 0.75, 0, 0xc96a2e); m.box(0, 2.26, -0.13, 0.34, 0.03, 0.63, 0, 0xcfdde2); break;
@@ -172,8 +238,12 @@ function light(kind: number): BufferGeometry {
   const m = new Mesher();
   const head = (y: number, n: number) => {
     m.box(0, y, 0, 0.17, 0.12, 0.34 * n + 0.08, 0, 0x22282a);
-    const c = n === 3 ? [0x3fae6a, 0xd9a13a, 0xc8432f] : [0x3fae6a, 0xc8432f];
-    c.forEach((v, k) => m.box(0, y + 0.07 + k * 0.34, -0.13, 0.1, 0.02, 0.24, 0, v));
+    // the glass is dark: the lamp that is on now is drawn by the game
+    const c = n === 3 ? [0x1d4a33, 0x5c4520, 0x5a221c] : [0x1d4a33, 0x5a221c];
+    c.forEach((v, k) => {
+      m.box(0, y + 0.07 + k * 0.34, -0.13, 0.1, 0.02, 0.24, 0, v);
+      m.box(0, y + 0.31 + k * 0.34, -0.2, 0.13, 0.1, 0.02, 0, 0x181d1f);
+    });
   };
   if (kind === 0) { m.box(0, -0.3, 0, 0.05, 0.05, 2.6, 0, 0x4b5558); head(2.2, 3); }
   else if (kind === 1) { m.box(0, 5.1, 0, 0.04, 0.04, 1.6, 0, 0x4b5558); head(5.2, 3); }
@@ -193,16 +263,17 @@ export class Pools extends Group {
   furniture = true;
   drawnTrees = 0;
 
-  constructor(private readonly quality: { near: number; far: number; room: number }, leaves = false) {
+  constructor(private readonly quality: { near: number; far: number; room: number }, leaves: Leaves | null = null) {
     super();
     const bark = new MeshLambertMaterial({ vertexColors: true });
-    this.nearTrees = Array.from({ length: 8 }, (_, k) => new Pool(leaves ? treeShape(k, true) : tree(k, true), leaves ? leafMaterial(true) : bark, Math.ceil(quality.room / 3), true));
-    this.farTrees = Array.from({ length: 8 }, (_, k) => new Pool(leaves ? treeShape(k, false) : tree(k, false), leaves ? leafMaterial(false) : bark, k === 5 ? quality.room * 2 : quality.room, true));
+    this.nearTrees = Array.from({ length: 8 }, (_, k) => new Pool(leaves ? leaves.near[k]! : tree(k, true), leaves ? leaves.nearMaterial : bark, Math.ceil(quality.room / 3), true));
+    this.farTrees = Array.from({ length: 8 }, (_, k) => new Pool(leaves ? leaves.far[k]! : tree(k, false), leaves ? leaves.farMaterial : bark, k === 5 ? quality.room * 2 : quality.room, true));
     for (const p of [...this.nearTrees, ...this.farTrees]) this.add(p.mesh);
     THINGS.forEach((_, k) => {
       const g = furniture(k);
       if (g) this.things.set(k, new Pool(g, solid, k === thing('bollard') ? 6000 : 3000, false));
     });
+    for (const k of [LAMP_OLD, LAMP_CITY]) this.things.set(k, new Pool(lampPost(k), solid, 1500, false));
     LIGHTS.forEach((_, k) => this.things.set(LIGHT_KIND + k, new Pool(light(k), solid, 2500, false)));
     for (const p of this.things.values()) this.add(p.mesh);
   }

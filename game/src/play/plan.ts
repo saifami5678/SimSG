@@ -726,7 +726,7 @@ export class Plan {
         w.doors.push({ at: Math.max(w.a + wide / 2, Math.min(w.b - wide / 2, (lo + hi) / 2)), w: wide, open: true });
       }
     }
-    return { k, walls, rooms, reach: this.reach(k, walls, solid) };
+    return this.mend({ k, walls, rooms, reach: this.reach(k, walls, solid) });
   }
 
   /** The place where one arrives on a storey. */
@@ -743,8 +743,46 @@ export class Plan {
     return this.lifts[0] ? { u: this.lifts[0].fu, v: this.lifts[0].fv } : null;
   }
 
-  /** The ways that people take on a storey, as cells of the grid: from the way in to the stairs, the lifts and through every door. Furniture keeps off them. */
-  ways(st: Storey): Uint8Array {
+  /** The rooms are joined on a grid that knows nothing of shoulders. In a slanting corner a wall can still shut off the stairs: then it gets a door where a person fits through. */
+  private mend(st: Storey): Storey {
+    if (!this.stairs) return st;
+    const { cell, nu, nv, bounds: b } = this;
+    const R = 0.36;
+    for (let round = 0; round < 4; round++) {
+      const { shut, back, at } = this.walked(st);
+      const goal = at(...this.stairAt(-0.6, this.stairs.wide / 2));
+      if (!back || goal < 0 || back[goal]! >= 0) break;
+      let best: { w: Inner; at: number; long: number } | null = null;
+      for (const w of st.walls) {
+        const u = w.on === 'u';
+        const side = (s: number, d: number): number => {
+          const [p, q] = u ? [w.at + d, s] : [s, w.at + d];
+          const [i, j] = [Math.floor((p - b.u0) / cell), Math.floor((q - b.v0) / cell)];
+          return i < 0 || j < 0 || i >= nu || j >= nv ? -1 : j * nu + i;
+        };
+        const off = R + cell * 1.1;
+        let [since, run] = [0, 0];
+        for (let s = w.a; ; s += cell) {
+          const [p, q] = [side(s, -off), side(s, off)];
+          const cut = s <= w.b && p >= 0 && q >= 0 && !shut[p] && !shut[q] && back[p]! >= 0 !== back[q]! >= 0;
+          if (cut) {
+            if (!run) since = s;
+            run += cell;
+          } else {
+            if (run >= 0.5 && run > (best?.long ?? 0)) best = { w, at: since + (run - cell) / 2, long: run };
+            run = 0;
+            if (s > w.b) break;
+          }
+        }
+      }
+      if (!best) break;
+      best.w.doors.push({ at: best.at, w: 0.95 });
+    }
+    return st;
+  }
+
+  /** Where a person fits on this storey (`shut` is 0), and how one gets there from the way in (`back` is not -1). */
+  private walked(st: Storey): { shut: Uint8Array; back: Int32Array | null; at: (u: number, v: number) => number } {
     const { cell, nu, nv, bounds: b } = this;
     const R = 0.36;
     const shut = new Uint8Array(nu * nv);
@@ -784,10 +822,9 @@ export class Plan {
       }
       return best;
     };
-    const out = new Uint8Array(nu * nv);
     const start = this.arrive(st.k);
     const from = start ? at(start.u, start.v) : -1;
-    if (from < 0) return out;
+    if (from < 0) return { shut, back: null, at };
     const back = new Int32Array(nu * nv).fill(-1);
     back[from] = from;
     const queue = [from];
@@ -799,6 +836,15 @@ export class Plan {
         queue.push(q);
       }
     }
+    return { shut, back, at };
+  }
+
+  /** The ways that people take on a storey, as cells of the grid: from the way in to the stairs, the lifts and through every door. Furniture keeps off them. */
+  ways(st: Storey): Uint8Array {
+    const { nu, nv } = this;
+    const out = new Uint8Array(nu * nv);
+    const { back, at } = this.walked(st);
+    if (!back) return out;
     const goals: [number, number][] = [];
     if (this.stairs) goals.push(this.stairAt(-0.6, this.stairs.wide / 2), this.stairAt(-0.6, this.stairs.wide * 1.5));
     for (const l of this.lifts) goals.push([l.fu, l.fv]);

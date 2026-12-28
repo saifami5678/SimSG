@@ -16,7 +16,7 @@ from scipy import ndimage as nd
 from shapely import STRtree
 from shapely.geometry import box
 
-from . import geo, geom, ground, nature, published, tilefile, tiles
+from . import airfield, geo, geom, ground, kerbs, nature, published, tilefile, tiles, water
 from .buildings import STYLES as BUILDING_STYLES
 from .buildings import NEAR, ROOFS, SITE
 from .graph import offset
@@ -132,6 +132,9 @@ class World:
         self._stations()
         self._points(things)
         self._edges(edges)
+        self.exact = kerbs.load()
+        self.field = airfield.Field()
+        self._jetties()
         self.cover = np.load(nature.COVER)["c"]
         self.trees = dict(np.load(nature.TREES))
         self.trees_at = _by_tile(self.trees["e"], self.trees["n"])
@@ -236,9 +239,36 @@ class World:
                 sub = ground.raster([g], ground.CELL, touched=True) > 0
                 level[sub] = flat
         self.water_level = np.maximum(level - 1.3, 0.25).astype("f4")
+        # creeks and basins that belong to the sea lie as low as the sea
+        tidal = [p for (g,) in self.con.execute("SELECT geom FROM water WHERE kind = ?", (water.INLET,)) for p in polygons(shapely.from_wkb(g))]
+        if tidal:
+            self.water_level[ground.raster([p.buffer(8) for p in tidal], ground.CELL, touched=True) > 0] = water.SEA
         np.save(WORK / "water_level.npy", self.water_level)
         self.water = np.array(shapes, dtype=object)
         self.water_tree = STRtree(self.water)
+
+    def _jetties(self) -> None:
+        """Jetties and landing stages: decks on posts, as high as the footpaths that run over them."""
+        from . import travel
+        shapes = []
+        for q, closed in travel.read()["pier"]:
+            p = np.column_stack([q[:, 0] + geo.ORIGIN_E, geo.ORIGIN_N - q[:, 1]])
+            g = shapely.make_valid(shapely.Polygon(p)) if closed and len(p) > 3 else shapely.LineString(p).buffer(1.6, cap_style="flat")
+            shapes += [k for k in polygons(g) if k.area > 8]
+        shapes = [k for k in polygons(shapely.union_all(shapes)) if k.area > 8]
+        # what stands on dry land is a quay, not a deck
+        land = shapely.union_all([p for p in polygons(ground.land_shape())])
+        shapely.prepare(land)
+        self.piers = np.array([k for k in shapes if shapely.intersection(k, land).area < 0.85 * k.area], dtype=object)
+        self.pier_y = np.full(len(self.piers), 1.55)
+        for i, k in enumerate(self.piers):
+            hit = [j for j in self.path_tree.query(k, predicate="intersects") if self.path_layer[j] >= 0]
+            if hit:
+                y = np.concatenate([shapely.get_coordinates(shapely.intersection(self.paths[j], k), include_z=True)[:, 2] for j in hit])
+                y = y[np.isfinite(y)]
+                if len(y):
+                    self.pier_y[i] = float(np.clip(np.median(y), 0.8, 4.5))
+        self.pier_tree = STRtree(self.piers)
 
     def _markings(self) -> None:
         layer = next(lta_layers({"lane_marking"}), None)
@@ -507,7 +537,13 @@ class World:
         # ---- road surfaces
         rings, ring_n, ring_poly, kinds, other, poly_kind = [], [], [], [], [], []
         g0 = surf.get((GROUND, 0))
-        if g0 is not None:
+        pave = None
+        if self.exact is not None:  # the outline of LTA's kerbs
+            surf.pop((GROUND, 0), None)
+            if t in self.exact:
+                surf[(GROUND, 0)], pave = self.exact[t]
+                shapely.prepare(surf[(GROUND, 0)])
+        elif g0 is not None:
             near = self.junction.query(wide, predicate="intersects")
             if len(near):  # round off the corners of junctions
                 spots = shapely.union_all(self.junction.geometries[near])
@@ -547,7 +583,15 @@ class World:
                         k = np.full(len(v), PARAPET if key[0] == RAISED else TUNNEL_WALL)
                     k[edge] = NOTHING
                     if free is not None:
-                        k[shapely.intersects(free, shapely.points(mid)) & (k != KERB)] = NOTHING
+                        joint = shapely.intersects(free, shapely.points(mid))
+                        k[joint & (k != KERB)] = NOTHING
+                        if key[0] in (GROUND, CUT) and joint.any():  # no kerb across a road where it runs on to a bridge or into a tunnel
+                            on = shapely.points(mid[joint])
+                            other_side = np.zeros(len(on), bool)
+                            for key2, g2 in surf.items():
+                                if key2 != key and key2[0] != RAIL_CUT:
+                                    other_side |= shapely.dwithin(g2, on, 0.25)
+                            k[np.flatnonzero(joint)[other_side]] = NOTHING
                     rings.append(np.column_stack([q(v), np.rint(y / U)]))
                     ring_n.append(len(v))
                     ring_poly.append(len(poly_kind) - 1)
@@ -560,6 +604,41 @@ class World:
             out.add("roadSide", np.concatenate(kinds), "u1")
             out.add("roadLand", np.concatenate(other), "i2", 1)
             out.add("roadKind", poly_kind, "u1")
+
+        # ---- the airport: aprons, taxiways, runways and their paint
+        if self.field is not None and airfield.BOX[0] - 500 < x0 - geo.ORIGIN_E < airfield.BOX[1] and airfield.BOX[2] - 500 < geo.ORIGIN_N - y0 - 500 < airfield.BOX[3]:
+            self.field.add(out, area, q)
+
+        # ---- jetties
+        pr, pn, po = [], [], []
+        for k in self.pier_tree.query(area, predicate="intersects"):
+            for g in polygons(shapely.simplify(self.piers[k], 0.15).intersection(area)):
+                if g.area < 1:
+                    continue
+                number = po[-1] + 1 if po else 0
+                for r in (g.exterior, *g.interiors):
+                    v = shapely.get_coordinates(r)[:-1]
+                    pr.append(np.column_stack([q(v), np.full(len(v), round(self.pier_y[k] / U))]))
+                    pn.append(len(v))
+                    po.append(number)
+        if pr:
+            out.add("deck", np.concatenate(pr), "i2", 3)
+            out.add("deckRing", pn, "u2")
+            out.add("deckRingOf", po, "u2")
+
+        # ---- pavements beside the roads: a picture on the ground
+        if pave is not None:
+            pr, pn, po = [], [], []
+            for number, p in enumerate(polygons(pave.intersection(area))):
+                for r in (p.exterior, *p.interiors):
+                    v = shapely.get_coordinates(r)[:-1]
+                    pr.append(q(v))
+                    pn.append(len(v))
+                    po.append(number)
+            if pr:
+                out.add("pave", np.concatenate(pr), "i2", 2)
+                out.add("paveRing", pn, "u2")
+                out.add("paveRingOf", po, "u2")
 
         # ---- holes in the ground: cuttings and water
         holes = []
@@ -616,6 +695,11 @@ class World:
                 if not len(ids):
                     continue
                 part = shapely.intersection(self.marks[ids], area)
+                if lev == 0 and self.exact is not None:  # paint lies on a road and nowhere else
+                    flat_road = [g for k_, g in surf.items() if k_[0] in (GROUND, CUT)]
+                    if not flat_road:
+                        continue
+                    part = shapely.intersection(part, shapely.union_all(flat_road).buffer(0.12, quad_segs=1))
                 part, own = shapely.get_parts(part, return_index=True)
                 ok = (shapely.get_type_id(part) == 1) & (shapely.length(part) > 0.15)
                 part, own = part[ok], own[ok]
@@ -645,7 +729,7 @@ class World:
                 out.add("markKind", np.concatenate(codes), "u1")
 
         # ---- paths
-        self._lines(out, "path", self.path_tree, self.paths, area, q, lambda i: (self.path_kind[i], (self.path_layer[i] + 1) | self.path_covered[i] * 4), skip=surf.get((GROUND, 0)), flat=self.path_layer == 0)
+        self._lines(out, "path", self.path_tree, self.paths, area, q, lambda i: (self.path_kind[i], (self.path_layer[i] + 1) | self.path_covered[i] * 4), skip=surf.get((GROUND, 0)) if pave is None else shapely.union_all([surf[(GROUND, 0)], pave.buffer(0.7, quad_segs=1)]), flat=self.path_layer == 0)
         # ---- tracks
         self._lines(out, "rail", self.track_tree, self.tracks, area, q, lambda i: (self.track_code[i], self.track_struct[i] | self.track_side[i] * 8))
         # ---- fences, railings, gantries
@@ -713,6 +797,15 @@ class World:
         ids = self.f_tile.get(t, ())
         if len(ids):
             ids = ids[np.argsort(self.f_kind[ids], kind="stable")]
+            if self.exact is not None:  # arrows, words and zebra crossings without a road under them are left out
+                painted = np.isin(self.f_kind[ids], [FURNITURE.index(k) for k in ("arrow", "word", "zebra")])
+                if painted.any():
+                    spots = shapely.points(np.column_stack([self.f_e[ids], self.f_n[ids]]))
+                    on = np.zeros(len(ids), bool)
+                    for g_ in surf.values():
+                        on |= shapely.dwithin(g_, spots, 0.6)
+                    ids = ids[~painted | on]
+        if len(ids):
             out.add("thing", np.column_stack([(self.f_e[ids] - x0) / U, (self.f_n[ids] - y0) / U, self.f_y[ids] / U]), "i2", 3)
             out.add("thingKind", self.f_kind[ids], "u1")
             out.add("thingTurn", np.rint(self.f_head[ids] % 360 / 360 * 256) % 256, "u1")

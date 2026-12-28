@@ -6,11 +6,12 @@
   clip      cut the region file down to Singapore
   map       every road, path, track, stop and lake -> reports/map_audit.md
   world     ground, lanes, heights, junctions, walking, stations
+  kerbs     exact edges of roads and pavements, from LTA's lines
   things    buses, buildings, street furniture, trees
   tiles     cut everything into 500 m tiles -> map_tiles/
   viewer    the file with the whole island as seen from far away
   audit     every check of Part 1           -> reports/part1_checks.md
-  build     map, world, things, tiles, viewer and audit, one after the other
+  build     map, world, kerbs, things, tiles, viewer and audit, one after the other
   all       everything above, in order
 
 The big steps each run in their own process, so the computer gets its memory back in between.
@@ -57,6 +58,7 @@ def make_map() -> int:
         t = rail.load(con, area)
         say(f"tracks: {sum(t['tracks'].values()):,}, stations: {sum(t['stations'].values()):,}")
         say(f"water: {water.load(con, area)}")
+        say(f"creeks and harbour basins: {water.inlets(con)}")
         counts = roads.check(con, area)
         problems = rail.check(con)
         added = 0
@@ -93,13 +95,20 @@ def make_world() -> int:
     return 0
 
 
+def make_kerbs(area: str, workers: int) -> int:
+    from . import kerbs, world
+    say(f"exact roads and pavements: {kerbs.build(db.connect(), world.load(), area, say, workers)}")
+    return 0
+
+
 def make_things() -> int:
-    from . import world
+    from . import heads, world
     con = db.connect()
     for t in THINGS:
         con.execute(f"DELETE FROM {t}")
     con.commit()
     world.things(con, world.load(), say)
+    heads.run(con, say)
     return 0
 
 
@@ -133,7 +142,7 @@ def make_audit() -> int:
 
 
 def build(area: str, workers: int) -> int:
-    for step in ("map", "world", "things", "tiles", "viewer", "audit"):
+    for step in ("map", "world", "kerbs", "things", "tiles", "viewer", "audit"):
         say(f"---- {step}")
         code = subprocess.run([sys.executable, "-m", "pipeline", step, "--area", area, "--workers", str(workers)]).returncode
         if code:
@@ -144,7 +153,7 @@ def build(area: str, workers: int) -> int:
 
 def main() -> int:
     ap = argparse.ArgumentParser(prog="pipeline", description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", choices=["fetch", "verify", "licences", "clip", "map", "world", "things", "tiles", "viewer", "audit", "build", "all"])
+    ap.add_argument("step", choices=["fetch", "verify", "licences", "clip", "map", "world", "kerbs", "things", "tiles", "viewer", "audit", "build", "all"])
     ap.add_argument("--area", choices=["pilot", "island"], default="island")
     ap.add_argument("--workers", type=int, default=1, help="tile builders that run side by side (Linux only)")
     ap.add_argument("--resume", action="store_true", help="tiles: keep the blocks that are already done")
@@ -158,7 +167,7 @@ def main() -> int:
         say(f"credits: {licences.write_credits().name}")
     if a.step == "clip":
         clip()
-    steps = {"map": make_map, "world": make_world, "things": make_things, "tiles": lambda: make_tiles(a.area, a.workers, not a.resume), "viewer": make_viewer, "audit": make_audit}
+    steps = {"map": make_map, "world": make_world, "kerbs": lambda: make_kerbs(a.area, a.workers), "things": make_things, "tiles": lambda: make_tiles(a.area, a.workers, not a.resume), "viewer": make_viewer, "audit": make_audit}
     if a.step in steps:
         return steps[a.step]()
     return build(a.area, a.workers) if a.step in ("build", "all") else 0

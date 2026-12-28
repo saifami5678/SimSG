@@ -1,6 +1,6 @@
 # Part 1: every check
 
-28 of 32 checks pass. 3 do not, and 1 cannot be made here.
+30 of 34 checks pass. 3 do not, and 1 cannot be made here.
 
 | Task | Check | | What was found |
 |---|---|---|---|
@@ -32,7 +32,9 @@
 | 1.20 | Every building has a height and a style | ✅ | 127,958 buildings, 0 without |
 | 1.20 | HDB blocks have their block number | ✅ | 13,502 of 13,509 official outlines (7 are the same block drawn twice, or lie in protected places) |
 | 1.20 | HDB heights agree with the NUS set within 10% | ✅ | 10,808 of 10,909 blocks found in both (99.1%). The number of storeys is the same for 100.0% |
-| 1.21 | Trees never stand on a road, track or path | ✅ | 150,000 of 2,321,126 trees tested: 0 on a road, 0 on a track, 0 on a path |
+| 1.21 | Trees never stand on a road, track or path | ✅ | 150,000 of 1,903,908 trees tested: 0 on a road, 0 on a track, 0 on a path |
 | 1.22 | The number of lamp posts equals LTA's (pilot) | ✅ | LTA 1,155, map 1,155. Whole island: LTA 126,916, map 126,916 |
-| 1.22 | Every named road has a name sign | ✅ | 4,773 names, 0 without, 29,869 signs |
+| 1.22 | Every named road has a name sign | ✅ | 4,773 names, 0 without, 29,865 signs |
+| 1.27 | Road paint lies on the road (LTA's paint against the exact road outlines) | ✅ | 96.5% of 59,997 points of paint on the ground lie on the road or within 0.3 m of it. With the widths of OpenStreetMap it was 80.3% |
+| 1.22 | Every traffic light shows a real phase | ✅ | 37,029 of 43,427 signal heads belong to an approach or a crossing. 4,720 approaches had none near them and got one |
 | 1.23 | Nothing inside a protected place can be found | ✅ | 0 buildings and 0 names inside 143 km2 of protected land. 3,132 buildings left out, 5,670 roads hidden, 433 plain shapes at prisons, power stations and water works |
